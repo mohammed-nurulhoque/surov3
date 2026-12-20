@@ -240,6 +240,8 @@ class IExContext(cfg: SurovConfig, val id: Int,
   rf1.addr.assignDontCare(); rf1.valid := False; rf1.wren.get := False; rf1.writeData.get.assignDontCare()
   val rf2 = Option.when(cfg.enableDualPort)(PortIF.rf(cfg.xlen, cfg.regCount, writable = false))
   rf2.foreach { r => r.addr.assignDontCare(); r.valid := False }
+  alu.io.prevData := r1
+  alu.io.prevAmt := r2(log2Up(cfg.xlen) - 1 downto 0)
   alu.io.f3 := rv.F3_ADDSUB
   List(alu.io.srcA, alu.io.srcB, alu.io.start) map (_.assignDontCare)
   List(alu.io.arith, alu.io.shadd, alu.io.branch) map (_ := False)
@@ -252,7 +254,7 @@ class IExContext(cfg: SurovConfig, val id: Int,
     alu.io.srcA := a
     alu.io.srcB := b
     alu.io.f3 := B"000"
-    alu.io.result
+    alu.io.sumOut
   }
 
   def shiftAdd: Bool =

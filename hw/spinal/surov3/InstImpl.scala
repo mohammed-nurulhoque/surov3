@@ -118,15 +118,13 @@ class OpOpImpl(p: Pipeline, override val opcode: Opcode.E = Opcode.Op) extends I
       getExe(c, c.r1, rs2Rf1(c))
   }
 
-  /** Execute ALU operation. r1Init/r2Init are initial operands;
-   * uses c.r1/c.r2 on cycle 2+ for multi-cycle ops */
+  // Only Zba needs the previous step as an input to the adder.
   def getExe(c: IExContext, r1Init: UInt, r2Init: UInt): Unit = {
-    val r1Val = c.start ? r1Init | c.r1
-    val r2Val = c.start ? r2Init | c.r2
-    val (res, shamt_rem) = c.compute(r1Val, r2Val)
-    c.r1 := res
-    // For shadd: store rs2 only in cycle 1 (cycle 2 uses c.r2 which already has rs2)
-    // For shifts: store shamt_rem every cycle for multi-cycle shift
+    val a = if (p.cfg.enableZba) Mux(c.start, r1Init, c.r1) else r1Init
+    val (res, shamt_rem) = c.compute(a, r2Init)
+    c.r1 := c.alu.io.shiftOut
+    // Preserve rs2 across shNadd: the sync RF holds its response, while
+    // the async variant needs the saved value in r2 for the second cycle.
     if (p.cfg.enableZba) {
       c.r2 := c.shiftAdd ? r2Init | shamt_rem.resized
     } else {
@@ -142,10 +140,8 @@ class OpOpImpl(p: Pipeline, override val opcode: Opcode.E = Opcode.Op) extends I
 class OpImmImpl(p: Pipeline, override val opcode: Opcode.E = Opcode.OpImm) extends InstImpl(p) {
   override def getWritesS2(c: IExContext): Bits = regMask(rv.rd(c.ir))
   override def getS2(c: IExContext): Unit = {
-    val r1Val = c.start ? rs1(c) | c.r1
-    val r2Val = c.start ? rv.imm_i(c.ir, p.cfg.xlen) | c.r2
-    val (res, shamt_rem) = c.compute(r1Val, r2Val)
-    c.r1 := res
+    val (res, shamt_rem) = c.compute(rs1(c), rv.imm_i(c.ir, p.cfg.xlen))
+    c.r1 := c.alu.io.shiftOut
     c.r2 := shamt_rem.resized
     when(c.alu.io.ready) {
       c.rf1.write(rv.rd(c.ir).resized, c.aluWriteback(res), guardZero = true)
