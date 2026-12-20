@@ -20,7 +20,9 @@ class Alu(xlen: Int) extends Component {
     val f3      = in Bits(3 bits)
     val arith   = in Bool()
     val shadd   = in Bool()
-    val branch  = in Bool()
+    val sub     = in Bool()
+    val signedCmp = in Bool()
+    val writeSum = in Bool()
     val sumOut  = out UInt(xlen bits)
     val result  = out UInt(xlen bits)
     val prevData = in UInt(xlen bits)
@@ -32,14 +34,12 @@ class Alu(xlen: Int) extends Component {
   }
   import io._
 
-  val pureAlu   = !shadd && !branch
+  val pureAlu   = !shadd
   val pureShift = pureAlu && (f3 === rv.F3_SLL || f3 === rv.F3_SR)
   val logical   = pureAlu && (f3 === rv.F3_XOR || f3 === rv.F3_OR || f3 === rv.F3_AND)
   val setLess   = pureAlu && (f3 === rv.F3_SLT || f3 === rv.F3_SLTU)
 
   // Bit XLEN of a subtraction gives signed or unsigned less-than.
-  val sub = !shadd && (branch || setLess || (f3 === rv.F3_ADDSUB && arith))
-  val signedCmp = Mux(branch, f3(2) && !f3(1), f3 === rv.F3_SLT)
   val a = (signedCmp && srcA.msb) ## srcA
   val b = (signedCmp && srcB.msb) ## srcB
   val sum = (a.asUInt + Mux(sub, ~b, b).asUInt + sub.asUInt)
@@ -72,10 +72,11 @@ class Alu(xlen: Int) extends Component {
   when(pureShift) { ready := lastStep }
   .elsewhen(shadd) { ready := !start }
 
+  // Select the non-arithmetic result in parallel with the carry chain.
+  // shNadd feeds shiftOut back directly, so only its final sum writes back.
   sumOut := sum(xlen - 1 downto 0)
-  result := sumOut
+  result := shiftOut
   when(setLess) { result := lt.asUInt.resized }
-  when(pureShift || (shadd && start)) { result := shiftOut }
   when(logical) {
     switch(f3) {
       is(rv.F3_XOR) { result := srcA ^ srcB }
@@ -83,4 +84,5 @@ class Alu(xlen: Int) extends Component {
       default       { result := srcA & srcB }
     }
   }
+  when(writeSum) { result := sumOut }
 }

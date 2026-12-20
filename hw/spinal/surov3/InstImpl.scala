@@ -176,8 +176,8 @@ class LoadImpl(p: Pipeline) extends InstImpl(p) {
   }
   
   override def getS3(c: IExContext): Unit = {
-    val data = p.dmem.readRsp(c.r1, rv.funct3(c.ir))
-    c.rf1.write(rv.rd(c.ir).resized, data, guardZero = true)
+    // Pipeline.build selects the aligned response at the final write-data mux.
+    c.rf1.writeReq(rv.rd(c.ir).resized, guardZero = true)
     p.finish(c.id)
   }
 }
@@ -327,8 +327,7 @@ class BranchImpl(p: Pipeline) extends InstImpl(p) {
   override def getS2(c: IExContext): Unit = {
     p.fetch_jump(c, p.pc2)
     if (p.cfg.enableDualPort) {
-      val jumpCond = c.compare()
-      when(!jumpCond) { p.finish(c.id) }
+      when(!c.branchTaken) { p.finish(c.id) }
       .otherwise { p.nextStage(c.id) }
     } else {
       c.r1 := rs1(c)  // Save rs1 before rf1 is used for rs2
@@ -341,8 +340,7 @@ class BranchImpl(p: Pipeline) extends InstImpl(p) {
     if (p.cfg.enableDualPort) {
       p.take_jump(c)
     } else {
-      val jumpCond = c.compare()
-      when(jumpCond) { p.take_jump(c) }
+      when(c.branchTaken) { p.take_jump(c) }
       .otherwise { p.finish(c.id) }
     }
   }

@@ -29,9 +29,6 @@ object rv {
   def rs1    (ir: Bits): UInt = ir(19 downto 15).asUInt
   def rs2    (ir: Bits): UInt = ir(24 downto 20).asUInt
   def funct7 (ir: Bits): Bits = ir(31 downto 25)
-  def arith  (ir: Bits): Bool = ((opcode(ir) === Opcode.Op 
-                                 | (opcode(ir) === Opcode.OpImm & (funct3(ir) === F3_SLL | funct3(ir) === F3_SR))) 
-                                & ir(30))
   def nop: Bits = Opcode.OpImm.asBits.resize(32)
 
   /** Encoding of `jal rd, offset`. */

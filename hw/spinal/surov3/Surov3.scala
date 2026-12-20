@@ -149,6 +149,14 @@ class PortIF(
     (shiftedData & bitmask | (~bitmask).andMask(signBit)).resize(extendWidth bits)
   }
 
+  /** Word write with data supplied separately, e.g. by the load response mux. */
+  def writeReq(address: UInt, guardZero: Boolean): Unit = {
+    assert(writable, "write to non-writable port interface")
+    valid := True
+    addr := address
+    wren.get := (if (guardZero) address.orR else True)
+  }
+
   /** Write operation.
     * @param address    Address to write
     * @param data       Data to write
@@ -156,10 +164,9 @@ class PortIF(
     * @param guardZero  If true, prevents writes to address 0 (for x0 register)
     */
   def write(address: UInt, data: Bits, funct3: Option[Bits] = None, guardZero: Boolean = false): Unit = {
-    assert(writable, "write to non-writable port interface")
-    valid := True
-
     if (funct3.isDefined && isByteAddress) {
+      assert(writable, "write to non-writable port interface")
+      valid := True
       // RISC-V Store: alignment and byte mask
       val f3 = funct3.get
       val byteOffset   = address(0, log2Up(wordBytes) bits)
@@ -169,9 +176,7 @@ class PortIF(
       writeData.get := (data << bitOffset).resize(dataWidth bits)
       wmask.foreach(_ := byteMask(address, f3))
     } else {
-      // Simple write (register file style)
-      addr := address
-      wren.get := (if (guardZero) address.orR else True)
+      writeReq(address, guardZero)
       writeData.get := data
     }
   }
@@ -240,25 +245,26 @@ class IExContext(cfg: SurovConfig, val id: Int,
   rf1.addr.assignDontCare(); rf1.valid := False; rf1.wren.get := False; rf1.writeData.get.assignDontCare()
   val rf2 = Option.when(cfg.enableDualPort)(PortIF.rf(cfg.xlen, cfg.regCount, writable = false))
   rf2.foreach { r => r.addr.assignDontCare(); r.valid := False }
+
+  private val func = rv.funct3(ir)
+  private val regOp = op === Opcode.Op || op === Opcode.Op32
+  private val arithShift = if (cfg.xlen == 32) ir(30) else ir(30) && (ir(5) || func === rv.F3_SR)
   alu.io.prevData := r1
   alu.io.prevAmt := r2(log2Up(cfg.xlen) - 1 downto 0)
-  alu.io.f3 := rv.F3_ADDSUB
+  alu.io.f3 := func
   alu.io.start := start
-  List(alu.io.arith, alu.io.shadd, alu.io.branch) map (_ := False)
-
-  when(!alu.io.ready) {  // FIXME an instruction can choose to stall for other reasons
-    start := False
-  }
+  alu.io.shadd := shiftAdd
+  alu.io.arith := arithShift
 
   // Only the instructions that consume the sum matter for these selects.
   // S1: PC + U (AUIPC), J (JAL) or B (branch). S2: rs1 + I or S (store).
   // Register ops and branch comparisons use S3, or S2 with two read ports.
-  // Full opcode/legality checks still gate all side effects in Pipeline.build.
+  // Pipeline.build still gates all side effects on instruction dispatch.
   private val pcOffset = Mux(!ir(6), rv.imm_u(ir, cfg.xlen),
     Mux(ir(3), rv.imm_j(ir, cfg.xlen), rv.imm_b(ir, cfg.xlen)))
   private val offset = Mux(ir(5) && !ir(6), rv.imm_s(ir, cfg.xlen), rv.imm_i(ir, cfg.xlen))
   private val useRegs = if (cfg.enableDualPort)
-    stage === Stage.S2 && (op === Opcode.Op || op === Opcode.Op32 || op === Opcode.Branch)
+    stage === Stage.S2 && (regOp || op === Opcode.Branch)
   else stage === Stage.S3
 
   private val first = if (!cfg.syncRF) r1
@@ -273,6 +279,19 @@ class IExContext(cfg: SurovConfig, val id: Int,
 
   def sum: UInt = alu.io.sumOut
 
+  // The IR is held from S1 through retirement, including stalls and repeated
+  // shifts. These controls can therefore be sampled every cycle without enables.
+  // S1 always adds, even before the first instruction has been decoded.
+  private val decode = stage === Stage.S1
+  private val aluOp = regOp || op === Opcode.OpImm || op === Opcode.OpImm32
+  private val slt = func === rv.F3_SLT || func === rv.F3_SLTU
+  private val doSub = aluOp && !shiftAdd && (slt || (regOp && func === rv.F3_ADDSUB && ir(30)))
+  private val subtract = RegNext(doSub || op === Opcode.Branch)
+  private val signedCmp = RegNext(Mux(op === Opcode.Branch, func(2) && !func(1), func === rv.F3_SLT))
+  alu.io.sub := !decode && subtract
+  alu.io.signedCmp := !decode && signedCmp
+  alu.io.writeSum := RegNext(func === rv.F3_ADDSUB || shiftAdd)
+
   def shiftAdd: Bool =
     if (!cfg.enableZba) False
     else if (cfg.xlen == 32) rv.shadd(ir)
@@ -285,24 +304,18 @@ class IExContext(cfg: SurovConfig, val id: Int,
     else ir(3) && Mux(ir(5), ir(27) || ir(29), rv.funct3(ir) === rv.F3_SLL && ir(27))
 
   def compute() = {
-    alu.io.f3 := rv.funct3(ir)
-    alu.io.shadd := shiftAdd
-    if (cfg.xlen == 32) {
-      alu.io.arith := rv.arith(ir)
-    } else {
-      val f3 = rv.funct3(ir)
-      val regOp = ir(5)
-      val arith = ir(30) && (regOp || f3 === rv.F3_SR)
+    // Only ALU execution consumes ready: other opcodes also drive funct3.
+    when(!alu.io.ready) { start := False }
+    if (cfg.xlen == 64) {
       val uw = unsignedWord
       val word = ir(3) && !uw
       val low = first(31 downto 0)
       // Extend only on entry: intermediate right shifts are stored bit-reversed.
-      val extended = Mux(word && arith, low.asSInt.resize(64).asUInt, low.resize(64))
-      when(start && (uw || (word && f3 === rv.F3_SR))) { alu.io.srcA := extended }
-      when(word && (f3 === rv.F3_SR || f3 === rv.F3_SLL)) {
+      val extended = Mux(word && arithShift, low.asSInt.resize(64).asUInt, low.resize(64))
+      when(start && (uw || (word && func === rv.F3_SR))) { alu.io.srcA := extended }
+      when(word && (func === rv.F3_SR || func === rv.F3_SLL)) {
         alu.io.srcB := operand(4 downto 0).resize(64)
       }
-      alu.io.arith := arith
     }
     (alu.io.result, alu.io.shamtOut)
   }
@@ -317,11 +330,7 @@ class IExContext(cfg: SurovConfig, val id: Int,
   }
 
   /** Branch condition for this instruction's funct3. */
-  def compare(): Bool = {
-    alu.io.f3 := rv.funct3(ir)
-    alu.io.branch := True
-    alu.io.cmp
-  }
+  def branchTaken: Bool = alu.io.cmp
 }
 
 // Areas so Spinal names their signals after the Scala vals (pipeline_pcBase, ...).
@@ -474,6 +483,11 @@ class Pipeline(val cfg: SurovConfig) extends Area {
           else is(full) { runStages(p) }
         }
         default { runStages(unknown) }
+      }
+      // Keep the path from RAM to the RF out of the opcode/ALU result mux.
+      // LoadImpl still controls the address and write enable, including stalls.
+      when(c.stage === Stage.S3 && RegNext(c.op === Opcode.Load)) {
+        c.rf1.writeData.get := dmem.readRsp(c.r1, rv.funct3(c.ir))
       }
     }
 
