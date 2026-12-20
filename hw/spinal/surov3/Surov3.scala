@@ -243,19 +243,35 @@ class IExContext(cfg: SurovConfig, val id: Int,
   alu.io.prevData := r1
   alu.io.prevAmt := r2(log2Up(cfg.xlen) - 1 downto 0)
   alu.io.f3 := rv.F3_ADDSUB
-  List(alu.io.srcA, alu.io.srcB, alu.io.start) map (_.assignDontCare)
+  alu.io.start := start
   List(alu.io.arith, alu.io.shadd, alu.io.branch) map (_ := False)
 
   when(!alu.io.ready) {  // FIXME an instruction can choose to stall for other reasons
     start := False
   }
 
-  def add(a: UInt, b: UInt) = {
-    alu.io.srcA := a
-    alu.io.srcB := b
-    alu.io.f3 := B"000"
-    alu.io.sumOut
-  }
+  // Only the instructions that consume the sum matter for these selects.
+  // S1: PC + U (AUIPC), J (JAL) or B (branch). S2: rs1 + I or S (store).
+  // Register ops and branch comparisons use S3, or S2 with two read ports.
+  // Full opcode/legality checks still gate all side effects in Pipeline.build.
+  private val pcOffset = Mux(!ir(6), rv.imm_u(ir, cfg.xlen),
+    Mux(ir(3), rv.imm_j(ir, cfg.xlen), rv.imm_b(ir, cfg.xlen)))
+  private val offset = Mux(ir(5) && !ir(6), rv.imm_s(ir, cfg.xlen), rv.imm_i(ir, cfg.xlen))
+  private val useRegs = if (cfg.enableDualPort)
+    stage === Stage.S2 && (op === Opcode.Op || op === Opcode.Op32 || op === Opcode.Branch)
+  else stage === Stage.S3
+
+  private val first = if (!cfg.syncRF) r1
+    else if (cfg.enableDualPort) {
+      // Only shNadd needs to feed a shift result into the adder.
+      if (cfg.enableZba) Mux(start, rf1.readRsp().asUInt, r1) else rf1.readRsp().asUInt
+    } else Mux(stage === Stage.S2, rf1.readRsp().asUInt, r1)
+  private val second = if (!cfg.syncRF) r2 else rf2.getOrElse(rf1).readRsp().asUInt
+  private val operand = Mux(useRegs, second, Mux(stage === Stage.S1, pcOffset, offset))
+  alu.io.srcA := Mux(stage === Stage.S1, pc, first)
+  alu.io.srcB := operand
+
+  def sum: UInt = alu.io.sumOut
 
   def shiftAdd: Bool =
     if (!cfg.enableZba) False
@@ -268,13 +284,10 @@ class IExContext(cfg: SurovConfig, val id: Int,
     if (!cfg.enableZba) False
     else ir(3) && Mux(ir(5), ir(27) || ir(29), rv.funct3(ir) === rv.F3_SLL && ir(27))
 
-  def compute(a: UInt, b: UInt) = {
+  def compute() = {
     alu.io.f3 := rv.funct3(ir)
     alu.io.shadd := shiftAdd
-    alu.io.start := start
     if (cfg.xlen == 32) {
-      alu.io.srcA := a
-      alu.io.srcB := b
       alu.io.arith := rv.arith(ir)
     } else {
       val f3 = rv.funct3(ir)
@@ -282,11 +295,13 @@ class IExContext(cfg: SurovConfig, val id: Int,
       val arith = ir(30) && (regOp || f3 === rv.F3_SR)
       val uw = unsignedWord
       val word = ir(3) && !uw
-      val low = a(31 downto 0)
+      val low = first(31 downto 0)
       // Extend only on entry: intermediate right shifts are stored bit-reversed.
       val extended = Mux(word && arith, low.asSInt.resize(64).asUInt, low.resize(64))
-      alu.io.srcA := Mux(start && (uw || (word && f3 === rv.F3_SR)), extended, a)
-      alu.io.srcB := Mux(word && (f3 === rv.F3_SR || f3 === rv.F3_SLL), b(4 downto 0).resize(64), b)
+      when(start && (uw || (word && f3 === rv.F3_SR))) { alu.io.srcA := extended }
+      when(word && (f3 === rv.F3_SR || f3 === rv.F3_SLL)) {
+        alu.io.srcB := operand(4 downto 0).resize(64)
+      }
       alu.io.arith := arith
     }
     (alu.io.result, alu.io.shamtOut)
@@ -302,12 +317,9 @@ class IExContext(cfg: SurovConfig, val id: Int,
   }
 
   /** Branch condition for this instruction's funct3. */
-  def compare(a: UInt, b: UInt): Bool = {
-    alu.io.srcA := a
-    alu.io.srcB := b
+  def compare(): Bool = {
     alu.io.f3 := rv.funct3(ir)
     alu.io.branch := True
-    alu.io.start := start
     alu.io.cmp
   }
 }

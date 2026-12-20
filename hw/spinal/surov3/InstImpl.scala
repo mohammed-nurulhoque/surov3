@@ -16,10 +16,6 @@ abstract class InstImpl(p: Pipeline) {
   // --- Helpers for sync/async RF access ---
   /** Get rs1 via rf1: sync uses readRsp(), async uses c.r1 */
   protected def rs1(c: IExContext): UInt = if (p.cfg.syncRF) c.rf1.readRsp().asUInt else c.r1
-  /** Get rs2 via rf2 (dual port): sync uses readRsp(), async uses c.r2 */
-  protected def rs2Rf2(c: IExContext): UInt = if (p.cfg.syncRF) c.rf2.get.readRsp().asUInt else c.r2
-  /** Get rs2 via rf1 (single port): sync uses readRsp(), async uses c.r2 */
-  protected def rs2Rf1(c: IExContext): UInt = if (p.cfg.syncRF) c.rf1.readRsp().asUInt else c.r2
 
   // --- Default Stage Access Definitions ---
 
@@ -105,7 +101,7 @@ class OpOpImpl(p: Pipeline, override val opcode: Opcode.E = Opcode.Op) extends I
 
   override def getS2(c: IExContext): Unit = {
     if (p.cfg.enableDualPort) {
-      getExe(c, rs1(c), rs2Rf2(c))
+      getExe(c)
     } else {
       c.r1 := rs1(c)  // Save rs1 before rf1 is used for rs2
       c.r2 := c.rf1.readReq(rv.rs2(c.ir).resized).asUInt
@@ -115,21 +111,14 @@ class OpOpImpl(p: Pipeline, override val opcode: Opcode.E = Opcode.Op) extends I
 
   override def getS3(c: IExContext): Unit = {
     if (!p.cfg.enableDualPort)
-      getExe(c, c.r1, rs2Rf1(c))
+      getExe(c)
   }
 
-  // Only Zba needs the previous step as an input to the adder.
-  def getExe(c: IExContext, r1Init: UInt, r2Init: UInt): Unit = {
-    val a = if (p.cfg.enableZba) Mux(c.start, r1Init, c.r1) else r1Init
-    val (res, shamt_rem) = c.compute(a, r2Init)
+  private def getExe(c: IExContext): Unit = {
+    val (res, shamt_rem) = c.compute()
     c.r1 := c.alu.io.shiftOut
-    // Preserve rs2 across shNadd: the sync RF holds its response, while
-    // the async variant needs the saved value in r2 for the second cycle.
-    if (p.cfg.enableZba) {
-      c.r2 := c.shiftAdd ? r2Init | shamt_rem.resized
-    } else {
-      c.r2 := shamt_rem.resized
-    }
+    // A synchronous port holds rs2. With an async RF, preserve r2 on shNadd.
+    when(!c.shiftAdd) { c.r2 := shamt_rem.resized }
     when(c.alu.io.ready) {
       c.rf1.write(rv.rd(c.ir).resized, c.aluWriteback(res), guardZero = true)
       p.finish(c.id)
@@ -140,7 +129,7 @@ class OpOpImpl(p: Pipeline, override val opcode: Opcode.E = Opcode.Op) extends I
 class OpImmImpl(p: Pipeline, override val opcode: Opcode.E = Opcode.OpImm) extends InstImpl(p) {
   override def getWritesS2(c: IExContext): Bits = regMask(rv.rd(c.ir))
   override def getS2(c: IExContext): Unit = {
-    val (res, shamt_rem) = c.compute(rs1(c), rv.imm_i(c.ir, p.cfg.xlen))
+    val (res, shamt_rem) = c.compute()
     c.r1 := c.alu.io.shiftOut
     c.r2 := shamt_rem.resized
     when(c.alu.io.ready) {
@@ -155,8 +144,7 @@ class AuipcImpl(p: Pipeline) extends InstImpl(p) {
   override def getReadsS1(c: IExContext) = 0
   override def getWritesS1(c: IExContext): Bits = regMask(rv.rd(c.ir))
   override def getS1(c: IExContext) {
-    val result = c.add(c.pc, rv.imm_u(c.ir, p.cfg.xlen))
-    c.rf1.write(rv.rd(c.ir).resized, result.asBits, guardZero = true)
+    c.rf1.write(rv.rd(c.ir).resized, c.sum.asBits, guardZero = true)
     p.finish(c.id)
   }
 }
@@ -178,7 +166,7 @@ class LoadImpl(p: Pipeline) extends InstImpl(p) {
   override def getWillMemX(ss: SoftStage): Bool = True
   
   override def getS2(c: IExContext): Unit = {
-    val address = c.add(rs1(c), rv.imm_i(c.ir, p.cfg.xlen))
+    val address = c.sum
     c.r1 := address  // Store for S3 alignment
     p.dmem.readReq(address)
     // RV64 shares a beat between pairs of 32-bit MMIO registers. Mark the
@@ -202,23 +190,21 @@ class StoreImpl(p: Pipeline) extends InstImpl(p) {
   
   override def getS2(c: IExContext): Unit = {
     if (p.cfg.syncRF) {
-      c.r1 := rs1(c)  // Save rs1 before rf1 is used for rs2
-      c.r2 := c.rf1.readReq(rv.rs2(c.ir).resized).asUInt
+      // Save the address while requesting the store data. Only S3 writes.
+      c.r1 := c.sum
+      c.rf1.readReq(rv.rs2(c.ir).resized)
       p.nextStage(c.id)
     } else {
       // Async: both values available, write immediately
       val data = c.rf1.readReq(rv.rs2(c.ir).resized)
-      val address = c.add(c.r1, rv.imm_s(c.ir, p.cfg.xlen))
-      p.dmem.write(address, data, Some(rv.funct3(c.ir)))
+      p.dmem.write(c.sum, data, Some(rv.funct3(c.ir)))
       p.finish(c.id)
     }
   }
   
   override def getS3(c: IExContext): Unit = {
     if (p.cfg.syncRF) {
-      val data = rs2Rf1(c).asBits
-      val address = c.add(c.r1, rv.imm_s(c.ir, p.cfg.xlen))
-      p.dmem.write(address, data, Some(rv.funct3(c.ir)))
+      p.dmem.write(c.r1, c.rf1.readRsp(), Some(rv.funct3(c.ir)))
       p.finish(c.id)
     }
   }
@@ -231,9 +217,8 @@ class JalImpl(p: Pipeline) extends InstImpl(p) {
   override val KillFollowing = true
   override def getS1(c: IExContext): Unit = {
     val linkAddr = (c.pc + 4).asBits
-    val jumpTarget = c.add(c.pc, rv.imm_j(c.ir, p.cfg.xlen))
     c.rf1.write(rv.rd(c.ir).resized, linkAddr, guardZero = true)
-    p.fetch_jump(c, jumpTarget)
+    p.fetch_jump(c, c.sum)
     p.nextStage(c.id)
   }
   override def getS2(c: IExContext): Unit = {
@@ -246,8 +231,7 @@ class JalrImpl(p: Pipeline) extends InstImpl(p) {
   override val KillFollowing = true
   override def getWritesS3(c: IExContext): Bits = regMask(rv.rd(c.ir))
   override def getS2(c: IExContext): Unit = {
-    val address = c.add(rs1(c), rv.imm_i(c.ir, p.cfg.xlen))
-    p.fetch_jump(c, address)
+    p.fetch_jump(c, c.sum)
     p.nextStage(c.id)
   }
   
@@ -313,7 +297,7 @@ class FenceImpl(p: Pipeline) extends InstImpl(p) {
   // already prevents younger instructions from issuing across the fence.
   override def getStageMemX(ss: SoftStage): Bool = Bool(ss == SoftS1)
   override def getS1(c: IExContext): Unit = {
-    p.fetch_jump(c, c.add(c.pc, U(4, p.cfg.xlen bits)))
+    p.fetch_jump(c, c.pc + 4)
     p.nextStage(c.id)
   }
   override def getS2(c: IExContext): Unit = p.take_jump(c)
@@ -333,25 +317,22 @@ class BranchImpl(p: Pipeline) extends InstImpl(p) {
 
   override def getS1(c: IExContext): Unit = {
     c.r1 := c.rf1.readReq(rv.rs1(c.ir).resized).asUInt
-    if (p.cfg.enableDualPort) {
+    if (p.cfg.enableDualPort)
       c.r2 := c.rf2.get.readReq(rv.rs2(c.ir).resized).asUInt
-      // Pre-compute branch target so ALU is free for compare in S2
-      p.pc2 := c.add(c.pc, rv.imm_b(c.ir, p.cfg.xlen))
-    }
+    // Calculate the target now, but keep S1's sequential fetch for fall-through.
+    p.pc2 := c.sum
     p.nextStage(c.id)
   }
 
   override def getS2(c: IExContext): Unit = {
+    p.fetch_jump(c, p.pc2)
     if (p.cfg.enableDualPort) {
-      p.fetch_jump(c, p.pc2)
-      val jumpCond = c.compare(rs1(c), rs2Rf2(c))
+      val jumpCond = c.compare()
       when(!jumpCond) { p.finish(c.id) }
       .otherwise { p.nextStage(c.id) }
     } else {
       c.r1 := rs1(c)  // Save rs1 before rf1 is used for rs2
       c.r2 := c.rf1.readReq(rv.rs2(c.ir).resized).asUInt
-      val branchTarget = c.add(c.pc, rv.imm_b(c.ir, p.cfg.xlen))
-      p.fetch_jump(c, branchTarget)
       p.nextStage(c.id)
     }
   }
@@ -360,7 +341,7 @@ class BranchImpl(p: Pipeline) extends InstImpl(p) {
     if (p.cfg.enableDualPort) {
       p.take_jump(c)
     } else {
-      val jumpCond = c.compare(c.r1, rs2Rf1(c))
+      val jumpCond = c.compare()
       when(jumpCond) { p.take_jump(c) }
       .otherwise { p.finish(c.id) }
     }
