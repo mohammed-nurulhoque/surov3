@@ -15,8 +15,17 @@ class MulImpl(p: Pipeline) extends InstImpl(p) with Area {
   private val w = p.cfg.xlen
   private val rounds = w / 2
   private val count = Reg(UInt(log2Up(rounds) + 1 bits))
-  private val history = Reg(Bool())
   private val narrow = Reg(Bool())
+  private val one, two, sub, correct = Reg(Bool())
+
+  // Register the digit for the next add: lo + prev - 2*hi.
+  // The first digit uses an implicit zero below bit 0 of the multiplier.
+  private def digit(hi: Bool, lo: Bool, prev: Bool): Unit = {
+    val single = lo ^ prev
+    one := single
+    two := !single && (hi ^ lo)
+    sub := hi
+  }
 
   // An async port can keep reading rs2 until writeback, except where another
   // slot in the group may overwrite the architectural source in the meantime.
@@ -30,7 +39,10 @@ class MulImpl(p: Pipeline) extends InstImpl(p) with Area {
     savedM.foreach(_ := y)
     c.r1 := 0
     c.r2 := x
-    history := False
+    digit(x(1), x(0), False)
+    // Booth treats Q as signed. Only MULHU with rs1's MSB set needs +M
+    // added to H after the last shift.
+    correct := x.msb && rv.funct3(c.ir) === 3
 
     // Only MUL can skip redundant sign digits. MULW always needs just 32
     // multiplier bits. Preload the count so both finish on the same carry bit.
@@ -47,9 +59,6 @@ class MulImpl(p: Pipeline) extends InstImpl(p) with Area {
     val f3 = rv.funct3(c.ir)
     val done = count.msb
 
-    // Booth treats Q as signed. MULHU with rs1[XLEN-1] set needs one
-    // unshifted +M to H. After the final digit history holds exactly that bit.
-    val correct = history && f3 === 3
     when(done && !correct) {
       // After half the rounds the low product straddles H and Q.
       val partial = h(w/2-1 downto 0) @@ q(w-1 downto w/2)
@@ -61,22 +70,25 @@ class MulImpl(p: Pipeline) extends InstImpl(p) with Area {
       val m = savedM.getOrElse {
         if (p.cfg.syncRF) c.rf1.readRsp().asUInt else c.rf1.readReq(rv.rs2(c.ir).resized).asUInt
       }
-      // Digit = Q[0] + history - 2*Q[1]. Force +1 for the correction.
-      // Keep the Booth operand selection off the main ALU's critical path.
-      val one = done || (q(0) ^ history)
-      val two = !one && (q(1) ^ q(0))
-      val sub = !done && q(1)
       val signedM = f3 === 1 // MULH; MULHSU has signed Q and unsigned M
       val extended = ((m.msb && signedM) #* 2 ## m).asUInt
       val b = extended.andMask(one) | (extended |<< 1).andMask(two)
       val t = h.asSInt.resize(w+2).asUInt + Mux(sub, ~b, b) + sub.asUInt
       when(done) {
         c.r1 := t.resize(w)
-        history := False
+        correct := False
       } otherwise {
         c.r1 := t(w+1 downto 2)
         c.r2 := t(1 downto 0) @@ q(w-1 downto 2)
-        history := q(1)
+        when(count === rounds - 1) {
+          // Prepare +M for the optional correction; otherwise go straight to WB.
+          one := True
+          two := False
+          sub := False
+        } otherwise {
+          // Decode before the shift: Q[1] is the next digit's history bit.
+          digit(q(3), q(2), q(1))
+        }
         count := count + 1
       }
     }

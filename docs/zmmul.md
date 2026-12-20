@@ -14,10 +14,13 @@ dedicated XLEN+2-bit add/subtract path. A separate writeback cycle frees the sam
 RF port for `rd`. Single-issue asynchronous RF holds the read address instead;
 multi-issue asynchronous RF captures M so a younger write cannot change it.
 
-The digit is `Q[0] + history - 2*Q[1]`. Each step saves `Q[1]` as history, adds
-0, ±M or ±2M to H, then shifts the packed result right by two using fixed wires.
-For `MULHU` with the original `rs1` top bit set, the same adder adds M back to H
-without shifting. Neither operand selection nor correction goes through the main ALU.
+Each digit is `lo + prev - 2*hi`. S2 decodes the first `(hi, lo, prev)` from
+`(rs1[1], rs1[0], 0)` into three control bits: `one`, `two`, `sub`. S3 adds
+0, ±M or ±2M to H and shifts the packed result right by two using fixed wires.
+In parallel it decodes the next digit from **pre-shift** `Q[3:1]`, so no
+history flop or digit decoder sits in front of the adder. The last step prepares
+`+M` instead. Only `MULHU` with the original `rs1` top bit set consumes it:
+the same adder adds M back to H without shifting. S2 records that condition.
 
 S2 checks whether `rs1` is the sign extension of its low half. For a qualifying
 `MUL`, preloading the counter skips the second half of the iterations. The result
@@ -34,7 +37,11 @@ Unstalled cycles from S1 through writeback, including the two setup cycles:
 | MULHU, initial `rs1` MSB clear / set | 19 / 20 | 35 / 36 |
 | MULW | — | 19 |
 
-## Design experiment
+## Original design experiment
+
+These synthesis results predate the ALU and Booth timing changes. The selected
+design below is the baseline at [0e83fb2](https://github.com/mohammed-nurulhoque/surov3/commit/0e83fb2);
+the instruction latencies are unchanged.
 
 All six prototypes ran the same Zmmul binaries. RV32E, single issue, single
 synchronous RF port, no counters, Zba or traps. Logic = `Surov3Core` alone;
@@ -57,9 +64,9 @@ at identical cycle counts, but the RF-inclusive path was 142 ps longer.
 Radix-2 needed twice the iterations. The selected design keeps the checkpoint,
 uses the Booth adder for unsigned correction too, and restricts the `funct7`
 decode dependency to OP/OP-32. The experimental selectors and other datapaths
-were removed. The final builds were synthesized again:
+were removed. The baseline builds were synthesized again:
 
-| Final RV32E | Logic µm² | Total µm² | FF | Delay ps | UP5K LUT / MHz | ECP5 LUT / MHz |
+| Baseline RV32E | Logic µm² | Total µm² | FF | Delay ps | UP5K LUT / MHz | ECP5 LUT / MHz |
 |---|---:|---:|---:|---:|---:|---:|
 | No Zmmul | 4387.9 | 9646.2 | 738 | 1020 | 1171 / 17.77 | 1588 / 65.39 |
 | Control: S2 short decision tied low | 5042.6 | 9679.5 | 744 | 1219 | 1487 / 17.71 | 2093 / 62.19 |
@@ -73,6 +80,26 @@ these deltas are not additive. With asynchronous RF the total went from 8607.8 t
 frequency held up. These are mapping estimates, not chip or board measurements.
 The 16.6% increase in estimated synchronous ASIC delay can outweigh a small
 cycle saving on a frequency-limited design. Leave Zmmul off for code that rarely multiplies.
+
+## Timing follow-up
+
+With all [timing changes](../README.md#area-and-timing-scriptssynthcomparesh),
+Nangate45 logic area is 4189.0 µm² without Zmmul and 5187.5 µm² with it
+(+23.8%). Including the RF, the same builds map to 9133.4 and 9836.4 µm²
+(+7.7%). These are whole-extension costs, not the cost of the checkpoint.
+
+After the shared ALU changes, the Booth history bit was on the longest path
+when heavily loaded flop outputs were buffered. Registering the next digit
+costs three net flops per slot. In the same RV32E + Zmmul configuration, this
+last change alone reduced RF-inclusive Nangate45 area from 9965.7 to 9836.4 µm²
+and the OpenSTA path from 1.485 to 1.333 ns (1.316 to 1.202 ns with buffers on
+overloaded flop outputs). These estimates include clock-to-Q and setup but no
+interconnect parasitics; the unbuffered maps exceed library load limits.
+
+The tradeoff is target-specific. On ECP5 (median of seeds 1–13), digit predecode
+barely changed core Fmax (87.14 to 86.81 MHz) and reduced the RV32I + Zmmul
+Colorlight SoC estimate from 69.18 to 66.45 MHz. The latter started at 58.05 MHz
+before the ALU changes. With Zmmul disabled the digit logic is absent.
 
 ## Measured workloads
 

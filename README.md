@@ -89,11 +89,11 @@ scripts/sim.sh --main=surov3.soc.SuroSocSim --xlen=64 --regCount=16 build/sw/rv6
 
 The SoC demos use 32-bit MMIO registers on both widths. `ARCH=rv64i_zicsr` selects LP64; `ARCH=rv64e_zicsr` selects LP64E. xPack GCC 15.2 accepts LP64E with a deprecation warning but lacks matching runtime libraries. The freestanding `hello` and `irq` demos avoid those helpers; newlib benchmarks require matching libraries.
 
-`sw/soc/irq.c` exercises timer interrupts and ECALL exceptions. On the iCEBreaker the SoC uses 54% of the UP5K (2876 LCs, 18 BRAMs) and closes at 16.5 MHz against the 12 MHz oscillator.
+`sw/soc/irq.c` exercises timer interrupts and ECALL exceptions. Before the ALU timing changes, the iCEBreaker SoC used 54% of the UP5K (2876 LCs, 18 BRAMs) and closed at 16.5 MHz against the 12 MHz oscillator.
 
 ### Colorlight (ECP5)
 
-`scripts/fpga/colorlight.sh` builds for the Colorlight 5A-75B (`BOARD=5a-75b-v6.1|v7.0|v8.0|v8.2`), 5A-75E (`5a-75e-v6.0|v7.1|v8.2`) and the i5/i9 modules (`i5-v7.0`, `i9-v7.2`); use the model and revision printed on the PCB. Pins follow [litex-boards](https://github.com/litex-hub/litex-boards). The SoC runs from the 25 MHz oscillator with 16 KB of RAM (`RAM=`), and the program is part of the bitstream. On the 5A-75B v8.0 it takes 3513 LUTs (14%), 877 FFs and 16 of 56 block RAMs, and closes at 58 MHz.
+`scripts/fpga/colorlight.sh` builds for the Colorlight 5A-75B (`BOARD=5a-75b-v6.1|v7.0|v8.0|v8.2`), 5A-75E (`5a-75e-v6.0|v7.1|v8.2`) and the i5/i9 modules (`i5-v7.0`, `i9-v7.2`); use the model and revision printed on the PCB. Pins follow [litex-boards](https://github.com/litex-hub/litex-boards). The SoC runs from the 25 MHz oscillator with 16 KB of RAM (`RAM=`), and the program is part of the bitstream. On the 5A-75B v8.0, the default RV32I `hello` build uses 3354 `TRELLIS_COMB` cells, 854 FFs and 16 of 56 block RAMs. Median post-route Fmax rose from 55.45 to 68.09 MHz with the ALU changes (nextpnr seeds 1–13); the oscillator is unchanged.
 
 ```bash
 BOARD=5a-75b-v8.0 scripts/fpga/colorlight.sh hello   # -> build/fpga/colorlight-5a-75b-v8.0/surosoc.bit
@@ -101,7 +101,7 @@ openFPGALoader -c esp32s3 build/fpga/colorlight-5a-75b-v8.0/surosoc.bit       # 
 ISA=rv64e BOARD=5a-75b-v8.0 scripts/fpga/colorlight.sh hello  # -> build/fpga/colorlight-5a-75b-v8.0-rv64e/surosoc.bit
 ```
 
-`ISA=rv32i` (default), `rv32e`, `rv64i` or `rv64e` selects both CPU and firmware. On the 5A-75B v8.0 target, nextpnr reported 49.52 MHz for RV64I and 49.92 MHz for RV64E with `hello` and 16 KiB RAM. These are post-route estimates, not measurements on a board.
+`ISA=rv32i` (default), `rv32e`, `rv64i` or `rv64e` selects both CPU and firmware. Before the ALU changes, nextpnr reported 49.52 MHz for RV64I and 49.92 MHz for RV64E on the 5A-75B v8.0 with `hello` and 16 KiB RAM. These are post-route estimates, not measurements on a board.
 
 The 5A-75B/E have no USB and their connector pins are buffered outputs, so the UART (115200 8N1) uses the two plain FPGA pins on header J19: the SoC transmits on DATA_LED- (the user-LED pin) and receives on KEY+ (the button pin). An ESP32-S3 running [esp32s3-jtag](https://github.com/emard/esp32s3-jtag) provides both the JTAG cable (openFPGALoader's `esp32s3`) and a USB serial port:
 
@@ -135,7 +135,14 @@ Config naming: `w{issueWidth}_r{regCount}_{sp|dp}_{async|sync}[_zba][_zmmul]`. A
 
 ### Area and timing (`scripts/synth/compare.sh`)
 
-Core + register file. ASIC: Yosys + ABC on Nangate45 (cell area; delay = ABC critical path after buffering, no wires). FPGA: Yosys cell counts; Fmax from nextpnr through a 3-pin register wrapper (iCE40 UP5K, ECP5-25F). Reference cores use the same flow.
+Timing changes relative to [0e83fb2](https://github.com/mohammed-nurulhoque/surov3/commit/0e83fb2), single issue, synchronous single-port RF, counters off. Fmax is the median across nextpnr seeds 1–13 on ECP5-25F and 1–5 on iCE40 UP5K. Yosys cell counts exclude the three-pin timing wrapper.
+
+- RV32E: 65.56 → **86.66 MHz** on ECP5 (1588 → 1650 LUT4, 227 → 204 FF); 17.77 → 21.43 MHz on UP5K.
+- RV32E + Zmmul: 65.29 → **86.81 MHz** on ECP5 (2254 → 1847 LUT4, 234 → 241 FF); 18.27 → 21.89 MHz on UP5K.
+
+On RV32E + Zmmul, bypassing the result mux for addresses and isolating shifter feedback reached 70.22 MHz on ECP5. Selecting operands by stage made the biggest difference (83.07 MHz): the ALU now computes branch targets in S1 and synchronous store addresses in S2. Registered controls and flatter writeback reached 87.14 MHz. A separate branch comparator added 15 carry cells for 87.01 MHz, so branches still share the adder. The last change, [Booth digit predecode](docs/zmmul.md#timing-follow-up), targets ASIC timing. None of these changes adds instruction cycles.
+
+The cross-core comparisons below predate these changes. All cores include their register file and use the same flow. ASIC: Yosys + ABC on Nangate45 (cell area; delay = ABC critical path after buffering, no wires). FPGA: Yosys cell counts; Fmax from nextpnr through the timing wrapper.
 
 | Core | µm² | delay | iCE40 LUT/FF/BRAM | iCE40 MHz | ECP5 MHz | Xilinx-7 LUT/FF |
 |---|---|---|---|---|---|---|
@@ -148,8 +155,6 @@ Core + register file. ASIC: Yosys + ABC on Nangate45 (cell area; delay = ABC cri
 | FemtoRV32 Quark | 13870 | 0.98 ns | 814/126/4 | 22.6 | 86.8 | 554/191 |
 | SERV (bit-serial) | 12285 | 0.43 ns | 280/182/1 | 33.1 | 79.7 | 264/185 |
 | VexRiscv (LiteX "min") | 19598 | 0.93 ns | 1444/856/4 | 22.0 | 93.8 | 1061/857 |
-
-The clock is 6–21% (ASIC) and about 17–45% (FPGA) slower than the non-serial reference cores: the critical paths run from instruction decode through operand selection and the ALU into the group-advance control in a single cycle.
 
 ### Performance, energy and area on a common testbench
 
@@ -173,7 +178,6 @@ On ASIC area, surov3 is on the Pareto front for both performance per MHz and ene
 
 ## Roadmap
 
-* Pre-decode per-stage control (ALU operand selects, write-back source) into registers when an instruction enters a stage, to close the Fmax gap.
 * Keep `mepc/mtvec/mscratch/mcause` in spare register-file entries and execute CSR set/clear on the ALU, to make machine mode nearly free on block-RAM FPGAs.
 * Single-port memory: with one instruction fetch per group, instruction and data accesses never fall in the same cycle at `issueWidth = 1`; holding the prefetched word in a register (e.g. `ir2`) would let both share one SRAM/SPRAM port.
 * Memory-port handshake (wait states) for external memory and XIP flash; Wishbone/AXI-Lite bridges for LiteX and other SoC frameworks.
