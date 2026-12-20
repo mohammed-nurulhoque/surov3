@@ -1,0 +1,21 @@
+[options]
+isa @ISA@
+nret 1
+
+[depth]
+insn            @DEPTH@
+reg       5     @DEPTH2@
+pc_fwd    5     @DEPTH2@
+pc_bwd    5     @DEPTH2@
+unique    1  5  @DEPTH2@
+causal    5     @DEPTH2@
+@TRAPS@ill             @DEPTH@
+@TRAPS@liveness  1  10  45
+
+[defines]
+`define RISCV_FORMAL_ALIGNED_MEM
+@TRAPS@`define SUROV3_TRAPS
+
+[verilog-files]
+@basedir@/cores/@core@/wrapper.sv
+@basedir@/cores/@core@/surov3.v

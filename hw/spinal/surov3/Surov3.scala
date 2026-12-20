@@ -13,7 +13,68 @@ case class SurovConfig(
   xlen: Int = 32,
   syncRF: Boolean = true,  // true = sync read (1 cycle latency), false = async read (combinational)
   enableZba: Boolean = false,  // Zba address generation extension (sh1add, sh2add, sh3add)
-)
+  enableCounters: Boolean = true,  // Zicntr cycle/instret (64-bit); reads return 0 when disabled
+  // false: x0 relies on the RF being zero-initialized (FPGA RAM init, simulation).
+  // true: reads of x0 are forced to zero (RF without power-on value, e.g. ASIC flops/SRAM).
+  x0Guard: Boolean = false,
+  resetVector: BigInt = 0x1000,
+  // Machine mode: Zicsr, mtvec/mepc/mcause/mstatus/mie/mip/mscratch, ECALL/EBREAK/MRET,
+  // illegal-instruction traps and timer/external/software interrupts.
+  enableTraps: Boolean = false,
+  // RISC-V Formal Interface output for riscv-formal (observation only).
+  rvfi: Boolean = false,
+  enableZmmul: Boolean = false, // MUL, MULH, MULHSU, MULHU and RV64 MULW (no division)
+) {
+  require(xlen == 32 || xlen == 64, "xlen must be 32 or 64")
+  require(regCount == 16 || regCount == 32, "regCount must be 16 (E) or 32 (I)")
+  require(resetVector >= 0 && resetVector.bitLength <= xlen && resetVector % 4 == 0,
+    "resetVector must be word aligned and fit XLEN")
+  require(!enableTraps || issueWidth == 1, "enableTraps requires issueWidth = 1")
+  require(!rvfi || issueWidth == 1, "rvfi requires issueWidth = 1")
+
+  // RV64 still fetches four bytes per instruction.
+  val fetchBytes = 4 * issueWidth
+  val dataBytes = xlen / 8
+  val lineBytes = fetchBytes.max(dataBytes)
+
+  def name: String =
+    (if (xlen == 64) "rv64_" else "") +
+    s"w${issueWidth}_r${regCount}_${if (enableDualPort) "dp" else "sp"}_${if (syncRF) "sync" else "async"}" +
+    (if (enableZba) "_zba" else "") + (if (!enableCounters) "_nocnt" else "") + (if (x0Guard) "_x0g" else "") +
+    (if (enableTraps) "_trap" else "") + (if (rvfi) "_rvfi" else "") +
+    (if (enableZmmul) "_zmmul" else "")
+}
+
+object SurovConfig {
+  /** Build a config from `--key=value` style options (unknown keys are ignored). */
+  def fromArgs(opts: Map[String, String]): SurovConfig = {
+    def bool(k: String, d: Boolean) = opts.get(k).map(_.toBoolean).getOrElse(d)
+    def int(k: String, d: Int) = opts.get(k).map(_.toInt).getOrElse(d)
+    val d = SurovConfig()
+    SurovConfig(
+      xlen           = int("xlen", d.xlen),
+      regCount       = int("regCount", d.regCount),
+      enableDualPort = bool("dualPort", d.enableDualPort),
+      issueWidth     = int("issueWidth", d.issueWidth),
+      syncRF         = bool("syncRF", d.syncRF),
+      enableZba      = bool("zba", d.enableZba),
+      enableZmmul    = bool("zmmul", d.enableZmmul),
+      enableCounters = bool("counters", d.enableCounters),
+      x0Guard        = bool("x0Guard", d.x0Guard),
+      enableTraps    = bool("traps", d.enableTraps),
+      rvfi           = bool("rvfi", d.rvfi),
+      resetVector    = opts.get("resetVector").map { s =>
+        if (s.startsWith("0x")) BigInt(s.drop(2), 16) else BigInt(s)
+      }.getOrElse(d.resetVector),
+    )
+  }
+
+  def parseOpts(args: Seq[String]): Map[String, String] =
+    args.filter(_.startsWith("--")).map { arg =>
+      val parts = arg.drop(2).split("=", 2)
+      parts(0) -> (if (parts.length > 1) parts(1) else "true")
+    }.toMap
+}
 
 /** Unified synchronous port interface for register file and memory access.
   * @param dataWidth    Width of data bus in bits
@@ -56,6 +117,11 @@ class PortIF(
   /** Get read response (alias for readData). */
   def readRsp(): Bits = readData
 
+  def byteMask(address: UInt, funct3: Bits): Bits = {
+    val count = U(1, log2Up(wordBytes) + 1 bits) |<< funct3(1 downto 0).asUInt
+    (~(~B(0, wordBytes bits) |<< count)) |<< address(0, log2Up(wordBytes) bits)
+  }
+
   /** Read response with RISC-V load alignment and sign extension.
     * @param address  Original byte address (for alignment calculation)
     * @param funct3   RISC-V funct3 for load width/sign
@@ -65,7 +131,7 @@ class PortIF(
     val bitOffset    = byteOffset << 3
     val shiftedData  = readData |>> bitOffset
     val logbyteCount = funct3.dropHigh(1).asUInt
-    val byteCount    = U(1, log2Up(wordBytes).max(3) bits) |<< logbyteCount
+    val byteCount    = U(1, log2Up(wordBytes) + 1 bits) |<< logbyteCount
 
     // Build contiguous bitmask for requested byte/half/word
     val bitmask = ~(~B(0, dataWidth bits) |<< (byteCount << 3))
@@ -76,7 +142,7 @@ class PortIF(
       is(U(0, 2 bits)) { msb := shiftedData(7) }
       is(U(1, 2 bits)) { msb := shiftedData(15) }
       is(U(2, 2 bits)) { msb := shiftedData(31) }
-      default          { msb.assignDontCare() }
+      default          { if (dataWidth == 64) msb := shiftedData(63) else msb.assignDontCare() }
     }
 
     val signBit = funct3.msb ? False | msb // unsigned loads zero-extend
@@ -98,12 +164,10 @@ class PortIF(
       val f3 = funct3.get
       val byteOffset   = address(0, log2Up(wordBytes) bits)
       val bitOffset    = byteOffset << 3
-      val logbyteCount = f3.dropHigh(1).asUInt
-      val byteCount    = U(1, log2Up(wordBytes) + 1 bits) |<< logbyteCount
       addr          := address.drop(log2Up(wordBytes)).asUInt
       wren.get      := True
       writeData.get := (data << bitOffset).resize(dataWidth bits)
-      wmask.foreach(_ := (~(~B(0, wordBytes bits) |<< byteCount)) |<< byteOffset)
+      wmask.foreach(_ := byteMask(address, f3))
     } else {
       // Simple write (register file style)
       addr := address
@@ -123,23 +187,6 @@ object PortIF {
   def mem(xlen: Int, wordBytes: Int, writable: Boolean) =
     new PortIF(wordBytes * 8, xlen - log2Up(wordBytes), writable,
       isByteAddress = true, extendWidth = xlen, hasReady = true)
-}
-
-class ALU(xlen: Int, regCount: Int) extends BlackBox {  
-  val clk = in Bool
-  val start = in Bool
-  val src_a = in (UInt(xlen bits))
-  val src_b = in (UInt(xlen bits))
-  val f3 = in Bits(3 bits)
-  val arith_bit = in Bool()
-  val shadd = in Bool()
-  val branch = in Bool()
-  val result = out UInt(xlen bits)
-  val shamt_out = out UInt(log2Up(regCount) bits)
-  val ready = out Bool()
-
-  mapCurrentClockDomain(clock = clk)
-  addRTLPath("./hw/verilog/alu.v")
 }
 
 // S0 is a special stage that is idle
@@ -177,7 +224,7 @@ class IExContext(cfg: SurovConfig, val id: Int,
   val start : Bool,
   val stall : Bool,
   val kill  : Bool,
-) {
+) extends Area {
   pc.simPublic
   ir.simPublic
   stage.simPublic
@@ -187,48 +234,94 @@ class IExContext(cfg: SurovConfig, val id: Int,
 
   val r1 = Reg(UInt(cfg.xlen bits)).simPublic()
   val r2 = Reg(UInt(cfg.xlen bits)).simPublic()
-  val alu = new ALU(cfg.xlen, cfg.regCount)
+  val alu = new Alu(cfg.xlen).setName(s"alu_$id")
 
   val rf1 = PortIF.rf(cfg.xlen, cfg.regCount, writable = true)
   rf1.addr.assignDontCare(); rf1.valid := False; rf1.wren.get := False; rf1.writeData.get.assignDontCare()
   val rf2 = Option.when(cfg.enableDualPort)(PortIF.rf(cfg.xlen, cfg.regCount, writable = false))
   rf2.foreach { r => r.addr.assignDontCare(); r.valid := False }
-  alu.f3 := rv.F3_ADDSUB
-  List(alu.src_a, alu.src_b, alu.start) map (_.assignDontCare)
-  List(alu.arith_bit, alu.shadd, alu.branch) map (_ := False)
+  alu.io.f3 := rv.F3_ADDSUB
+  List(alu.io.srcA, alu.io.srcB, alu.io.start) map (_.assignDontCare)
+  List(alu.io.arith, alu.io.shadd, alu.io.branch) map (_ := False)
 
-  when(!alu.ready) {  // FIXME an instruction can choose to stall for other reasons
+  when(!alu.io.ready) {  // FIXME an instruction can choose to stall for other reasons
     start := False
   }
 
   def add(a: UInt, b: UInt) = {
-    alu.src_a := a
-    alu.src_b := b
-    alu.f3 := B"000"
-    alu.result
+    alu.io.srcA := a
+    alu.io.srcB := b
+    alu.io.f3 := B"000"
+    alu.io.result
   }
 
+  def shiftAdd: Bool =
+    if (!cfg.enableZba) False
+    else if (cfg.xlen == 32) rv.shadd(ir)
+    else ir(5) && ir(29) // OP or OP-32 (shNadd.uw), never an immediate
+
+  // Zba .uw forms share OP-32/OP-IMM-32, but produce XLEN results. ADDIW's
+  // immediate is unrestricted, so only SLLI.UW can match the immediate form.
+  private def unsignedWord: Bool =
+    if (!cfg.enableZba) False
+    else ir(3) && Mux(ir(5), ir(27) || ir(29), rv.funct3(ir) === rv.F3_SLL && ir(27))
+
   def compute(a: UInt, b: UInt) = {
-    alu.src_a  := a
-    alu.src_b  := b
-    alu.f3 := rv.funct3(ir)
-    alu.arith_bit := rv.arith(ir)
-    alu.shadd := (if (cfg.enableZba) rv.shadd(ir) else False)
-    alu.branch := rv.opcode(ir) === Opcode.Branch
-    alu.start   := start
-    (alu.result, alu.shamt_out)
+    alu.io.f3 := rv.funct3(ir)
+    alu.io.shadd := shiftAdd
+    alu.io.start := start
+    if (cfg.xlen == 32) {
+      alu.io.srcA := a
+      alu.io.srcB := b
+      alu.io.arith := rv.arith(ir)
+    } else {
+      val f3 = rv.funct3(ir)
+      val regOp = ir(5)
+      val arith = ir(30) && (regOp || f3 === rv.F3_SR)
+      val uw = unsignedWord
+      val word = ir(3) && !uw
+      val low = a(31 downto 0)
+      // Extend only on entry: intermediate right shifts are stored bit-reversed.
+      val extended = Mux(word && arith, low.asSInt.resize(64).asUInt, low.resize(64))
+      alu.io.srcA := Mux(start && (uw || (word && f3 === rv.F3_SR)), extended, a)
+      alu.io.srcB := Mux(word && (f3 === rv.F3_SR || f3 === rv.F3_SLL), b(4 downto 0).resize(64), b)
+      alu.io.arith := arith
+    }
+    (alu.io.result, alu.io.shamtOut)
+  }
+
+  // Truncate only at write-back, never on the iterative shifter's feedback path.
+  def aluWriteback(result: UInt): Bits = {
+    if (cfg.xlen == 32) result.asBits
+    else {
+      val word = ir(3) && !unsignedWord
+      Mux(word, result(31 downto 0).asSInt.resize(64).asBits, result.asBits)
+    }
+  }
+
+  /** Branch condition for this instruction's funct3. */
+  def compare(a: UInt, b: UInt): Bool = {
+    alu.io.srcA := a
+    alu.io.srcB := b
+    alu.io.f3 := rv.funct3(ir)
+    alu.io.branch := True
+    alu.io.start := start
+    alu.io.cmp
   }
 }
 
-class Pipeline(val cfg: SurovConfig) {
+// Areas so Spinal names their signals after the Scala vals (pipeline_pcBase, ...).
+class Pipeline(val cfg: SurovConfig) extends Area {
+  // Out of reset, slot 0 holds `jal x0, resetVector - pcBase`, which fetches the reset vector.
+  private val resetGroupBase = cfg.resetVector / (4 * cfg.issueWidth) * (4 * cfg.issueWidth)
   // base of the issue group
-  val pcBase = Reg(UInt(cfg.xlen bits)) init(0) simPublic
+  val pcBase = Reg(UInt(cfg.xlen bits)) init(U(resetGroupBase, cfg.xlen bits)) simPublic
   val pc2 = Reg(UInt(cfg.xlen bits)).simPublic // jump target
-  val irBuf = Vec.fill(cfg.issueWidth)(Reg(Bits(cfg.xlen bits))).simPublic
-  irBuf(0).init(Opcode.Jal.asBits.resize(32) | 0x1000)
+  val irBuf = Vec.fill(cfg.issueWidth)(Reg(Bits(32 bits))).simPublic
+  irBuf(0).init(rv.jal(rd = 0, offset = (cfg.resetVector - resetGroupBase).toInt))
   val jumping = False simPublic  // current cycle issued jump
   val jumped = Reg(Bool).init(False) simPublic  // current group issued jump earlier
-  val ir2 = Reg(Bits(cfg.xlen * cfg.issueWidth bits)).simPublic
+  val ir2 = Reg(Bits(cfg.fetchBytes * 8 bits)).simPublic
   val stage = Vec.fill(cfg.issueWidth)(Reg(Stage).init(Stage.S1)) // multicycle stage
   val start = Vec.fill(cfg.issueWidth)(Reg(Bool).init(True)) // 1st cycle of current stage
 
@@ -264,7 +357,9 @@ class Pipeline(val cfg: SurovConfig) {
   
   val occupied = Vec(stage.map(_ =/= Stage.S0))
   val killAfter = B(False, cfg.issueWidth).simPublic // jumps and branches
-  val kill  = killAfter.fillDownUntilLSO.simPublic // successors of jumps/branches
+  // Successors of a jump/branch in the group. Slot 0 is a literal False so the gating
+  // folds away for issueWidth == 1.
+  val kill = Vec(killAfter.asBools.scanLeft(False)(_ | _).init).asBits.simPublic
   val alive = occupied & ~kill.asBools
   val stall = occupied & (raw | war | waw | memDep)
   val active = alive & ~stall
@@ -281,56 +376,90 @@ class Pipeline(val cfg: SurovConfig) {
 
   val trap = False #* cfg.issueWidth
 
-  val imem = PortIF.mem(cfg.xlen, cfg.xlen / 8 * cfg.issueWidth, writable = false)
+  val imem = PortIF.mem(cfg.xlen, cfg.fetchBytes, writable = false)
   val dmem = PortIF.mem(cfg.xlen, cfg.xlen / 8, writable = true)
   // Initialize at instantiation to avoid overlapping assignments when exported across SoC layers
   imem.addr.assignDontCare(); imem.valid := False
   dmem.addr.assignDontCare(); dmem.valid := False
   dmem.wren.get := False; dmem.writeData.get.assignDontCare(); dmem.wmask.get.assignDontCare()
 
+  // The next sequential group is requested once, in the first cycle after the group
+  // (re)starts; the memory must hold read data until the next request (SRAM/BRAM do).
+  val fetchNext = RegInit(True)
+  fetchNext := False
   val fetchedJump = Reg(Bool) init(False) simPublic
   val jumpPipeIdx = Reg(UInt(log2Up(cfg.issueWidth) bits)) simPublic
   // Combinational view of jumpPipeIdx for same-cycle decisions (before register updates)
   val jumpPipeIdxNow = UInt(log2Up(cfg.issueWidth) bits)
   jumpPipeIdxNow := jumpPipeIdx  // default: use registered value
 
-  // Zicntr counters
-  val mcycle = Reg(UInt(64 bits)) init(0) simPublic
-  val minstret = Reg(UInt(64 bits)) init(0) simPublic;
-  mcycle := mcycle + 1
-  // instret incremented in build() after finished is computed
+  // Zicntr counters (minstret is incremented in build() once retiring is known)
+  val mcycle = Option.when(cfg.enableCounters)(Reg(UInt(64 bits)) init(0) simPublic)
+  val minstret = Option.when(cfg.enableCounters)(Reg(UInt(64 bits)) init(0) simPublic)
+  // RV64 reads both halves atomically; a delayed carry would expose a torn value.
+  private def increment(r: UInt, inc: UInt): UInt =
+    if (cfg.xlen == 64) r + inc else Utils.splitIncrement(r, inc)
+  mcycle.foreach(r => r := increment(r, U(1)))
 
-  def build(plugins: Seq[InstImpl]) {
-    when (!fetchedJump) { imem.readReq(pcBase + 4*cfg.issueWidth) }
+  val machine = Option.when(cfg.enableTraps)(new MachineState(cfg))
+  // RVFI observation: slot ends through a trap entry this cycle.
+  val rvfiTrapEnd = Option.when(cfg.rvfi)(Vec.fill(cfg.issueWidth)(False))
+
+  /** @param unknown handles every opcode no plugin implements */
+  def build(plugins: Seq[InstImpl], unknown: InstImpl) {
+    when (!fetchedJump && fetchNext) { imem.readReq(pcBase + 4*cfg.issueWidth) }
     for ((c, i) <- pipes.zipWithIndex) {
       when (kill(i)) {
         stage(i) := Stage.S0
         finished(i) := True
         // killed instructions don't retire (retiring stays False)
       }
-      switch(rv.opcode(c.ir)) {
-        for (p <- plugins) {
-          is(p.opcode) {
-            switch (stage(i)) {
-              for (ss <- SoftStage.currentAndFollowing(SoftS1)) {
-                is(ss.harden) {
-                  when(~c.stall & ~c.kill) {
-                    p.getStage(c, ss)
-                  }
-                  stageReads(i)  := p.getStageReads(c, ss)
-                  stageWrites(i) := p.getStageWrites(c, ss)
-                  willRead(i)    := p.getWillRead(c, ss)
-                  willWrite(i)   := p.getWillWrite(c, ss)
-                  stageMemX(i)   := p.getStageMemX(ss)
-                  willMemX(i)    := p.getWillMemX(ss)
-                }
-              }
+      def runStages(p: InstImpl): Unit = switch (stage(i)) {
+        for (ss <- SoftStage.currentAndFollowing(SoftS1)) {
+          is(ss.harden) {
+            when(~c.stall & ~c.kill) {
+              p.getStage(c, ss)
             }
+            stageReads(i)  := p.getStageReads(c, ss)
+            stageWrites(i) := p.getStageWrites(c, ss)
+            willRead(i)    := p.getWillRead(c, ss)
+            willWrite(i)   := p.getWillWrite(c, ss)
+            stageMemX(i)   := p.getStageMemX(ss)
+            willMemX(i)    := p.getWillMemX(ss)
+          }
+        }
+      }
+      // Dispatch on the raw opcode bits: a switch over the Opcode enum names every enum
+      // value, so Spinal emits its last case as the Verilog `default` and undefined
+      // opcodes would execute as that instruction.
+      val opcode = c.ir(6 downto 0)
+      val mul = Option.when(cfg.enableZmmul)(new MulImpl(this).setName(s"mul_$i"))
+      // Only OP and OP-32 depend on the funct7 check. Keep it off the other
+      // instructions' decode paths. Unsupported M encodings fall through.
+      val key = if (cfg.enableZmmul) (rv.funct7(c.ir) === 1) ## rv.funct3(c.ir) ## opcode else opcode
+      def opcodeMatch(op: Opcode.E) = {
+        val value = Opcode.defaultEncoding.getValue(op)
+        if (!cfg.enableZmmul) B(value, 7 bits)
+        else {
+          val mask = if (op == Opcode.Op || op == Opcode.Op32) 0b1_000_1111111 else 0b0_000_1111111
+          new MaskedLiteral(value, mask, 11)
+        }
+      }
+      switch(key) {
+        for (p <- plugins) {
+          is(opcodeMatch(p.opcode)) {
+            runStages(p)
             if (p.KillFollowing) {
               when(occupied(i)) (killAfter(i) := True)
             }
           }
         }
+        for (p <- mul) {
+          val full = M"1_0--_0110011"
+          if (cfg.xlen == 64) is(full, M"1_000_0111011") { runStages(p) }
+          else is(full) { runStages(p) }
+        }
+        default { runStages(unknown) }
       }
     }
 
@@ -341,7 +470,7 @@ class Pipeline(val cfg: SurovConfig) {
       when(jumping | jumped) {
         // jump / branch-taken. start from jump target (possibly in the middle of issue group)
         for (i <- 0 until cfg.issueWidth)
-          irBuf(i) := imem.readData(i*cfg.xlen, cfg.xlen bits)
+          irBuf(i) := imem.readData(i*32, 32 bits)
         pcBase := pc2.clearedLow(2 + log2Up(cfg.issueWidth))
         val occupiedMask = if (cfg.issueWidth == 1) B"1"
           else ~U(0, cfg.issueWidth bits) |<< pc2(2, log2Up(cfg.issueWidth) bits)
@@ -354,14 +483,33 @@ class Pipeline(val cfg: SurovConfig) {
         // non-branch/jump or branch not taken at end of group. whole next issue group will be occupied
         val irSrc = fetchedJump ? ir2 | imem.readData
         for (i <- 0 until cfg.issueWidth)
-          irBuf(i) := irSrc(i*cfg.xlen, cfg.xlen bits)
+          irBuf(i) := irSrc(i*32, 32 bits)
         pcBase := pcBase + 4*cfg.issueWidth
         reset(~B(0, cfg.issueWidth bits))
       }
+      // A pending interrupt replaces the next instruction with a marked ECALL whose pc
+      // is the address the handler must return to (issueWidth == 1).
+      for (m <- machine) {
+        m.injected := m.interruptPending
+        m.injectedCause := m.interruptCause
+        when(m.interruptPending) { irBuf(0) := B(0x73, 32 bits) }
+      }
     }
 
-    // Count retired instructions (finished and not killed)
-    minstret := minstret + cpop(retiring.asBits)
+    minstret.foreach(r => r := increment(r, cpop(retiring.asBits)))
+  }
+
+  /** Enter the trap handler: records the trap and fetches mtvec; the following stage
+    * must call take_jump(c, retire = false). */
+  def trapEnter(c: IExContext, cause: UInt, interrupt: Bool): Unit = {
+    val m = machine.get
+    m.mepc := c.pc(cfg.xlen - 1 downto 2)
+    m.mcauseInterrupt := interrupt
+    m.mcauseCode := cause.resized
+    m.mpie := m.mie
+    m.mie := False
+    fetch_jump(c, m.mtvec @@ U(0, 2 bits))
+    nextStage(c.id)
   }
 
   def nextStage(i: Int) {
@@ -374,6 +522,7 @@ class Pipeline(val cfg: SurovConfig) {
   }
 
   def reset(occupiedMask: Bits) {
+    fetchNext := True
     jumped := False
     fetchedJump := False
     jumpPipeIdx := 0
@@ -383,10 +532,10 @@ class Pipeline(val cfg: SurovConfig) {
     }
   }
 
-  def finish(i: Int) {
+  def finish(i: Int, retire: Boolean = true) {
     stage(i) := Stage.S0
     finished(i) := True
-    retiring(i) := True
+    if (retire) retiring(i) := True
   }
 
   def fetch_jump(c: IExContext, target: UInt) = {
@@ -399,10 +548,11 @@ class Pipeline(val cfg: SurovConfig) {
   }
 
   // has to happen on a later cycle than fetch_jump
-  def take_jump(c: IExContext) {
+  def take_jump(c: IExContext, retire: Boolean = true) {
     jumping := True
     jumped := True
-    finish(c.id)
+    finish(c.id, retire)
+    if (!retire) rvfiTrapEnd.foreach(_(c.id) := True)
   }
 }
 
@@ -421,53 +571,64 @@ case class Surov3Core(cfg: SurovConfig) extends Component {
     new JalrImpl(pipeline),
     new BranchImpl(pipeline),
     new FenceImpl(pipeline),
-    new SysImpl(pipeline),
-  )
-  pipeline.build(plugins)
+  ) ++ (if (cfg.xlen == 64) Seq(new OpOpImpl(pipeline, Opcode.Op32),
+    new OpImmImpl(pipeline, Opcode.OpImm32)) else Seq.empty)
+  // With traps, SYSTEM is the switch default and MachineSysImpl traps every other opcode
+  // as illegal: a separate default handler with its own trap entry synthesized ~15% slower.
+  if (cfg.enableTraps) pipeline.build(plugins, unknown = new MachineSysImpl(pipeline))
+  else pipeline.build(plugins :+ new SysImpl(pipeline), unknown = new UnknownImpl(pipeline))
+  val rvfi = Option.when(cfg.rvfi)(out(RvfiPort(cfg.xlen)))
+  for (r <- rvfi) r := new RvfiTracker(pipeline).port
 }
 
 case class Surov3_RF_Top(cfg: SurovConfig) extends Component {
   val core = Surov3Core(cfg)
   val trap = out Bits(cfg.issueWidth bits)
   trap := core.trap
-  val imemIF = PortIF.mem(cfg.xlen, cfg.xlen/8 * cfg.issueWidth, writable = false)
+  val imemIF = PortIF.mem(cfg.xlen, cfg.fetchBytes, writable = false)
   val dmemIF = PortIF.mem(cfg.xlen, cfg.xlen/8, writable = true)
   core.pipeline.imem <> imemIF
   core.pipeline.dmem <> dmemIF
+  val irq = Option.when(cfg.enableTraps)(new Bundle {
+    val timer, external, software = in Bool()
+  })
+  for (i <- irq; m <- core.pipeline.machine) {
+    m.timerIrq := i.timer
+    m.externalIrq := i.external
+    m.softwareIrq := i.software
+  }
+  val rvfi = Option.when(cfg.rvfi)(out(RvfiPort(cfg.xlen)))
+  for (r <- rvfi) r := core.rvfi.get
+  // x0 is never written (PortIF.write guards address 0), so it is either zero from
+  // initialization or masked on read; either way the RF keeps a single write port and
+  // maps onto FPGA block/distributed RAM.
   val rf = Mem(Bits(cfg.xlen bits), wordCount = cfg.regCount).simPublic
-  
-  // One-shot init: write 0 to x0 on first cycle after reset
-  val initX0 = RegNext(False).init(True)
-  when(initX0) { rf.write(address = 0, data = B(0, cfg.xlen bits)) }
-  
+  if (!cfg.x0Guard) rf.init(Seq.fill(cfg.regCount)(B(0, cfg.xlen bits)))
+
+  def guardX0(addr: UInt, valid: Bool, data: Bits): Bits =
+    if (!cfg.x0Guard) data
+    else {
+      val isX0 = if (cfg.syncRF) RegNextWhen(addr === 0, valid) else addr === 0
+      isX0 ? B(0, cfg.xlen bits) | data
+    }
+
   for (c <- core.pipeline.pipes) {
     if (cfg.syncRF) {
-      // Synchronous read/write port for rf1 (x0 initialized above, write guard in PortIF.write)
-      c.rf1.readData := rf.readWriteSync(
+      c.rf1.readData := guardX0(c.rf1.addr, c.rf1.valid, rf.readWriteSync(
         address = c.rf1.addr,
         data = c.rf1.writeData.get,
         enable = c.rf1.valid,
         write = c.rf1.wren.get
-      )
-      if (cfg.enableDualPort) {
-        // Synchronous read-only port for rf2
-        c.rf2.get.readData := rf.readSync(
-          address = c.rf2.get.addr,
-          enable = c.rf2.get.valid
-        )
-      }
+      ))
+      for (p <- c.rf2) p.readData := guardX0(p.addr, p.valid, rf.readSync(address = p.addr, enable = p.valid))
     } else {
-      // Async read, separate write for rf1
-      c.rf1.readData := rf.readAsync(c.rf1.addr)
+      c.rf1.readData := guardX0(c.rf1.addr, True, rf.readAsync(c.rf1.addr))
       rf.write(
         address = c.rf1.addr,
         data = c.rf1.writeData.get,
         enable = c.rf1.wren.get
       )
-      if (cfg.enableDualPort) {
-        // Async read-only port for rf2
-        c.rf2.get.readData := rf.readAsync(c.rf2.get.addr)
-      }
+      for (p <- c.rf2) p.readData := guardX0(p.addr, True, rf.readAsync(p.addr))
     }
   }
 }
@@ -477,23 +638,23 @@ case class SimDUT(cfg: SurovConfig) extends Component {
   val top = Surov3_RF_Top(cfg)
   val trap = out (Bits(cfg.issueWidth bits)).simPublic
   trap := top.trap
-  val mem = Mem(Bits(cfg.xlen * cfg.issueWidth bits), wordCount = 1 << 14).simPublic
-  top.imemIF.readData := mem.readSync(
-    address = top.imemIF.addr.resize(14),
-    enable = top.imemIF.valid,
-  )
+  top.irq.foreach { i => i.timer := False; i.external := False; i.software := False }
+  // observed by the testbench for riscv-tests' tohost protocol
+  top.dmemIF.addr.simPublic(); top.dmemIF.valid.simPublic()
+  top.dmemIF.wren.get.simPublic(); top.dmemIF.writeData.get.simPublic()
+  val mem = Mem(Bits(cfg.lineBytes * 8 bits), wordCount = 1 << 14).simPublic
+  Utils.connectFetch(mem, top.imemIF)
 
-  // dmem is xlen-wide, but memory is (xlen * issueWidth)-wide
-  // Map the narrow dmem access to the correct lane in the wide memory word
-  val laneBits = log2Up(cfg.issueWidth)
+  // Map the XLEN-wide data port into a potentially wider fetch group.
+  val laneBits = log2Up(cfg.lineBytes / cfg.dataBytes)
   val dmemWideAddr = top.dmemIF.addr.dropLow(laneBits).resize(14).asUInt
   val dmemLane = top.dmemIF.addr.takeLow(laneBits).asUInt
   // Register lane for read response alignment (readWriteSync has 1-cycle latency)
   val dmemLaneReg = RegNextWhen(dmemLane, top.dmemIF.valid)
 
   // Shift narrow data/mask into the correct lane for writes
-  val dmemWideData = (top.dmemIF.writeData.get.resize(cfg.xlen * cfg.issueWidth) |<< (dmemLane * cfg.xlen))
-  val dmemWideMask = (top.dmemIF.wmask.get.resize(cfg.xlen / 8 * cfg.issueWidth) |<< (dmemLane * (cfg.xlen / 8)))
+  val dmemWideData = top.dmemIF.writeData.get.resize(cfg.lineBytes * 8) |<< (dmemLane * cfg.xlen)
+  val dmemWideMask = top.dmemIF.wmask.get.resize(cfg.lineBytes) |<< (dmemLane * cfg.dataBytes)
 
   val dmemWideReadData = mem.readWriteSync(
     address = dmemWideAddr,
@@ -507,8 +668,18 @@ case class SimDUT(cfg: SurovConfig) extends Component {
   top.dmemIF.readData := (dmemWideReadData |>> (dmemLaneReg * cfg.xlen)).resize(cfg.xlen)
 }
 
+/** Usage: Surov3CoreVerilog [config options] [--top=rf|core] [--out=dir]
+  * rf (default) = core + register file, core = core only (RF ports at the boundary).
+  */
 object Surov3CoreVerilog extends App {
-  Config.spinal.generateVerilog(Surov3_RF_Top(SurovConfig()))
+  val opts = SurovConfig.parseOpts(args.toSeq)
+  val cfg = SurovConfig.fromArgs(opts)
+  val out = opts.getOrElse("out", s"hw/gen/${cfg.name}")
+  val spinal = Config.spinal.copy(targetDirectory = out)
+  opts.getOrElse("top", "rf") match {
+    case "core" => spinal.generateVerilog(Surov3Core(cfg))
+    case _      => spinal.generateVerilog(Surov3_RF_Top(cfg))
+  }
 }
 
 object Surov3CoreVhdl extends App {

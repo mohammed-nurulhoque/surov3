@@ -1,0 +1,42 @@
+# The --rvfi=true build with its trace outputs removed must be equivalent to the normal
+# build: the trace port only observes, so what riscv-formal proves holds for the CPU
+# without it. Registers carry the same (Scala-derived) names in both builds; Spinal's
+# numbered temporaries (_zz_*) are hidden so only those names are paired. Don't-care
+# assignments are fixed to zero before optimization, which could otherwise resolve them
+# differently in the two builds.
+read_verilog -sv gold.v
+hierarchy -top Surov3_RF_Top
+proc
+flatten
+memory_collect
+memory_map
+setundef -zero
+opt
+async2sync
+rename -hide w:*_zz_*
+rename Surov3_RF_Top gold
+design -stash gold
+
+read_verilog -sv gate.v
+hierarchy -top Surov3_RF_Top
+proc
+flatten
+memory_collect
+memory_map
+setundef -zero
+delete -port Surov3_RF_Top/w:rvfi_*
+opt
+async2sync
+rename -hide w:*_zz_*
+rename Surov3_RF_Top gate
+design -stash gate
+
+design -copy-from gold -as gold gold
+design -copy-from gate -as gate gate
+equiv_make gold gate equiv
+hierarchy -top equiv
+# pairs flops whose names were hidden by structure
+equiv_struct
+equiv_simple -seq 5
+equiv_induct -seq 5
+equiv_status -assert

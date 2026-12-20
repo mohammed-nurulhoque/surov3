@@ -14,5 +14,6 @@ object Config {
     keepAll = true
   )
 
-  def sim = SimConfig.withConfig(spinal).withFstWave
+  // Verilator >= 5.04x warns (UNOPTPUBLIC) on every simPublic signal, which Spinal treats as fatal.
+  def sim = SimConfig.withConfig(spinal).addSimulatorFlag("-Wno-fatal")
 }

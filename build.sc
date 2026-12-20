@@ -1,6 +1,6 @@
 import mill._, scalalib._
 
-val spinalVersion = "1.12.3"
+val spinalVersion = "1.15.1"
 
 object surov3 extends SbtModule {
   def scalaVersion = "2.13.14"
