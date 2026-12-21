@@ -4,6 +4,14 @@ SuroV3 is a compact, parameterizable RV32I/E and RV64I/E core written in SpinalH
 
 SuroV3 introduces a thin abstraction layer for the instruction definitions (Check out [InstImpl.scala](hw/spinal/surov3/InstImpl.scala)) (kind of like stageables in VexRiscv, but simpler). Each instruction is microcode over up to three stages that share one ALU (adder + 3-bit/cycle shifter) and one register-file port.
 
+## Running on a Colorlight 5A-75B v8.2
+
+[![SuroV3 rendering rotating cubes, a mountain sunset and a trefoil knot on a 128×64 OLED](docs/colorlight-oled.gif)](docs/colorlight-oled.mp4)
+
+At 25 MHz, SuroV3 (RV32E + Zmmul) renders all three scenes in software using 16 KiB of on-chip RAM. The OLED counter reports **39–40 FPS** with a 40 FPS cap. The FPGA's SPI serializer sends the pixels; the ESP32-S3 is the JTAG programmer.
+
+[Full recording (31 s, MP4)](docs/colorlight-oled.mp4) · [Firmware](sw/soc/oled.c) · [Wiring and build instructions](docs/colorlight-oled.md)
+
 ## Features
 
 - RV32I (default), RV32E, RV64I or RV64E, cycle/instret counters, Zifencei and optional Zba and Zmmul. RV64 includes the sign-extending W operations, 6-bit shift amounts, LD/SD and LWU. E builds have only x0–x15; reserved upper-register encodings are not checked.
@@ -92,6 +100,9 @@ The SoC demos use 32-bit MMIO registers on both widths. `ARCH=rv64i_zicsr` selec
 `sw/soc/irq.c` exercises timer interrupts and ECALL exceptions. Before the ALU timing changes, the iCEBreaker SoC used 54% of the UP5K (2876 LCs, 18 BRAMs) and closed at 16.5 MHz against the 12 MHz oscillator.
 
 ### Colorlight (ECP5)
+
+**5A-75B v8.2 graphics demo:** [Waveshare OLED wiring, ESP32-S3 JTAG and quick start](docs/colorlight-oled.md).
+Run `bash scripts/fpga/oled.sh build` for the RV32E + Zmmul bitstream. This demo reserves KEY+ for scene selection; leave ESP GPIO43 disconnected.
 
 `scripts/fpga/colorlight.sh` builds for the Colorlight 5A-75B (`BOARD=5a-75b-v6.1|v7.0|v8.0|v8.2`), 5A-75E (`5a-75e-v6.0|v7.1|v8.2`) and the i5/i9 modules (`i5-v7.0`, `i9-v7.2`); use the model and revision printed on the PCB. Pins follow [litex-boards](https://github.com/litex-hub/litex-boards). The SoC runs from the 25 MHz oscillator with 16 KB of RAM (`RAM=`), and the program is part of the bitstream. On the 5A-75B v8.0, the default RV32I `hello` build uses 3354 `TRELLIS_COMB` cells, 854 FFs and 16 of 56 block RAMs. Median post-route Fmax rose from 55.45 to 68.09 MHz with the ALU changes (nextpnr seeds 1–13); the oscillator is unchanged.
 

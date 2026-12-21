@@ -65,7 +65,8 @@ object SuroSocVerilog extends App {
   board match {
     case "icebreaker" => spinal.generateVerilog(SuroIceBreaker(socCfg))
     case "colorlight" =>
-      spinal.generateVerilog(SuroColorlight(socCfg, hasLed = opts.get("led").exists(_.toBoolean)))
+      spinal.generateVerilog(SuroColorlight(socCfg, hasLed = opts.get("led").exists(_.toBoolean),
+        oled = opts.get("oled").exists(_.toBoolean)))
     case "none"       => spinal.generateVerilog(SuroSoc(socCfg))
     case b            => sys.error(s"unknown board $b")
   }

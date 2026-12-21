@@ -9,8 +9,17 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 source "$ROOT/env.sh"
 cd "$ROOT"
 
-BOARD=${BOARD:-5a-75b-v8.0}
 PROG=${1:-hello}
+oled=false
+ext=
+if [[ "$PROG" == oled ]]; then
+  BOARD=${BOARD:-5a-75b-v8.2}
+  ISA=${ISA:-rv32e}
+  [[ "$BOARD/$ISA" == 5a-75b-v8.2/rv32e ]] || { echo "oled requires 5a-75b-v8.2 and rv32e" >&2; exit 1; }
+  oled=true
+  ext=_zmmul
+fi
+BOARD=${BOARD:-5a-75b-v8.0}
 RAM=${RAM:-16384}
 
 # nextpnr device, package, speed grade; pins: 25 MHz clock, UART TX, UART RX, user LED
@@ -34,12 +43,13 @@ esac
 regs=32
 [[ "$ISA" == *e ]] && regs=16
 [[ "$ISA" == rv32i ]] || OUT="$OUT-$ISA"
+if $oled; then OUT="$OUT-zmmul-oled"; fi
 mkdir -p "$OUT"
 
 make -s -B -C sw soc PROG="$PROG" SOC_RAM="$RAM" SOC_CLOCK_HZ=25000000 \
-  BUILD="$ROOT/$OUT/sw" ARCH="${ISA}_zicsr"
+  BUILD="$ROOT/$OUT/sw" ARCH="${ISA}_zicsr${ext}"
 scripts/sim.sh --main=surov3.soc.SuroSocVerilog --board=colorlight --led="$([ "$led" = - ] && echo false || echo true)" \
-  --xlen="${ISA:2:2}" --regCount="$regs" --ramBytes="$RAM" \
+  --xlen="${ISA:2:2}" --regCount="$regs" --ramBytes="$RAM" --oled="$oled" --zmmul="$oled" \
   --ramInit="$ROOT/$OUT/sw/soc/$PROG.bin" --out="$OUT" > "$OUT/spinal.log"
 
 {
@@ -50,6 +60,13 @@ scripts/sim.sh --main=surov3.soc.SuroSocVerilog --board=colorlight --led="$([ "$
   echo "IOBUF PORT \"uart_tx\" IO_TYPE=LVCMOS33;"
   echo "LOCATE COMP \"uart_rx\" SITE \"$rx\";"
   echo "IOBUF PORT \"uart_rx\" IO_TYPE=LVCMOS33 PULLMODE=UP;"
+  if $oled; then
+    # J1 pins 1, 2, 3, 5, 6; pin 4 is ground.
+    for pair in din:C4 clk:D4 cs_n:E4 dc:D3 rst_n:F5; do
+      echo "LOCATE COMP \"oled_${pair%:*}\" SITE \"${pair#*:}\";"
+      echo "IOBUF PORT \"oled_${pair%:*}\" IO_TYPE=LVCMOS33;"
+    done
+  fi
   if [ "$led" != - ]; then
     echo "LOCATE COMP \"led_n\" SITE \"$led\";"
     echo "IOBUF PORT \"led_n\" IO_TYPE=LVCMOS33;"
