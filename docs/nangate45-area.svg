@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="466" viewBox="0 0 1120 466" font-family="Arial, sans-serif"><title>Throughput vs. cell area</title>
+<rect x="0" y="0" width="1120.00" height="466" fill="#fafcfd"/>
+<text x="24" y="31" font-size="22" fill="#152e3b" text-anchor="start" font-weight="700">Throughput vs. cell area</text>
+<text x="710" y="30" font-size="16" fill="#00756b" text-anchor="start" font-weight="700">● SuroV3</text>
+<text x="812" y="30" font-size="16" fill="#415e7c" text-anchor="start" font-weight="400">◆ Other cores</text>
+<text x="1096" y="30" font-size="16" fill="#152e3b" text-anchor="end" font-weight="400">Z = Zmmul</text>
+<text x="24" y="452" font-size="15" fill="#415e7c" text-anchor="start" font-weight="400">Nangate45 · 100 MHz · core + RF, no RAM · mixed binaries · short simulations · SuroV3 414848e · 20 Dec 2026</text>
+<text x="60" y="68" font-size="18" fill="#152e3b" text-anchor="start" font-weight="700">CoreMark (iter/s)</text>
+<rect x="60" y="383" width="470.00" height="1" fill="#e3eaef"/>
+<text x="50" y="388" font-size="14" fill="#415e7c" text-anchor="end" font-weight="400">0</text>
+<rect x="60" y="310" width="470.00" height="1" fill="#e3eaef"/>
+<text x="50" y="315" font-size="14" fill="#415e7c" text-anchor="end" font-weight="400">40</text>
+<rect x="60" y="237" width="470.00" height="1" fill="#e3eaef"/>
+<text x="50" y="242" font-size="14" fill="#415e7c" text-anchor="end" font-weight="400">80</text>
+<rect x="60" y="164" width="470.00" height="1" fill="#e3eaef"/>
+<text x="50" y="169" font-size="14" fill="#415e7c" text-anchor="end" font-weight="400">120</text>
+<rect x="60" y="91" width="470.00" height="1" fill="#e3eaef"/>
+<text x="50" y="96" font-size="14" fill="#415e7c" text-anchor="end" font-weight="400">160</text>
+<text x="60" y="408" font-size="14" fill="#415e7c" text-anchor="middle" font-weight="400">8</text>
+<text x="138" y="408" font-size="14" fill="#415e7c" text-anchor="middle" font-weight="400">11</text>
+<text x="216" y="408" font-size="14" fill="#415e7c" text-anchor="middle" font-weight="400">14</text>
+<text x="294" y="408" font-size="14" fill="#415e7c" text-anchor="middle" font-weight="400">17</text>
+<text x="372" y="408" font-size="14" fill="#415e7c" text-anchor="middle" font-weight="400">20</text>
+<text x="450" y="408" font-size="14" fill="#415e7c" text-anchor="middle" font-weight="400">23</text>
+<text x="528" y="408" font-size="14" fill="#415e7c" text-anchor="middle" font-weight="400">26</text>
+<text x="295" y="430" font-size="16" fill="#152e3b" text-anchor="middle" font-weight="400">Cell area (10³ µm²)</text>
+<path d="M81 294 L93 294" stroke="#00756b" opacity=".55"/>
+<circle cx="81" cy="294" r="5" fill="#00756b"/>
+<text x="93" y="299" font-size="15" fill="#00756b" text-anchor="start" font-weight="700">E async</text>
+<path d="M117 182 L129 182" stroke="#00756b" opacity=".55"/>
+<circle cx="117" cy="182" r="5" fill="#00756b"/>
+<text x="129" y="187" font-size="15" fill="#00756b" text-anchor="start" font-weight="700">E sync + Z</text>
+<path d="M136 339 L148 339" stroke="#415e7c" opacity=".55"/>
+<path d="M136 333 l6 6 -6 6 -6 -6Z" fill="#415e7c"/>
+<text x="148" y="344" font-size="15" fill="#415e7c" text-anchor="start" font-weight="400">PicoRV32 E</text>
+<path d="M171 379 L159 379" stroke="#415e7c" opacity=".55"/>
+<path d="M171 373 l6 6 -6 6 -6 -6Z" fill="#415e7c"/>
+<text x="159" y="384" font-size="15" fill="#415e7c" text-anchor="end" font-weight="400">SERV</text>
+<path d="M175 369 L187 369" stroke="#415e7c" opacity=".55"/>
+<path d="M175 363 l6 6 -6 6 -6 -6Z" fill="#415e7c"/>
+<text x="187" y="374" font-size="15" fill="#415e7c" text-anchor="start" font-weight="400">QERV</text>
+<path d="M213 316 L225 316" stroke="#415e7c" opacity=".55"/>
+<path d="M213 310 l6 6 -6 6 -6 -6Z" fill="#415e7c"/>
+<text x="225" y="321" font-size="15" fill="#415e7c" text-anchor="start" font-weight="400">FemtoRV32</text>
+<path d="M232 280 L244 280" stroke="#00756b" opacity=".55"/>
+<circle cx="232" cy="280" r="5" fill="#00756b"/>
+<text x="244" y="285" font-size="15" fill="#00756b" text-anchor="start" font-weight="700">I dual</text>
+<path d="M273 177 L285 177" stroke="#415e7c" opacity=".55"/>
+<path d="M273 171 l6 6 -6 6 -6 -6Z" fill="#415e7c"/>
+<text x="285" y="182" font-size="15" fill="#415e7c" text-anchor="start" font-weight="400">Hazard3 E</text>
+<path d="M275 335 L287 335" stroke="#415e7c" opacity=".55"/>
+<path d="M275 329 l6 6 -6 6 -6 -6Z" fill="#415e7c"/>
+<text x="287" y="340" font-size="15" fill="#415e7c" text-anchor="start" font-weight="400">PicoRV32 I</text>
+<path d="M287 159 L299 159" stroke="#00756b" opacity=".55"/>
+<circle cx="287" cy="159" r="5" fill="#00756b"/>
+<text x="299" y="164" font-size="15" fill="#00756b" text-anchor="start" font-weight="700">I dual + Z</text>
+<path d="M339 102 L351 102" stroke="#415e7c" opacity=".55"/>
+<path d="M339 96 l6 6 -6 6 -6 -6Z" fill="#415e7c"/>
+<text x="351" y="107" font-size="15" fill="#415e7c" text-anchor="start" font-weight="400">Hazard3 EM</text>
+<path d="M362 311 L374 311" stroke="#415e7c" opacity=".55"/>
+<path d="M362 305 l6 6 -6 6 -6 -6Z" fill="#415e7c"/>
+<text x="374" y="316" font-size="15" fill="#415e7c" text-anchor="start" font-weight="400">VexRiscv min</text>
+<path d="M410 165 L422 165" stroke="#415e7c" opacity=".55"/>
+<path d="M410 159 l6 6 -6 6 -6 -6Z" fill="#415e7c"/>
+<text x="422" y="170" font-size="15" fill="#415e7c" text-anchor="start" font-weight="400">Hazard3 I</text>
+<path d="M485 98 L473 136" stroke="#415e7c" opacity=".55"/>
+<path d="M485 92 l6 6 -6 6 -6 -6Z" fill="#415e7c"/>
+<text x="473" y="141" font-size="15" fill="#415e7c" text-anchor="end" font-weight="400">Hazard3 IM</text>
+<path d="M514 157 L502 195" stroke="#415e7c" opacity=".55"/>
+<path d="M514 151 l6 6 -6 6 -6 -6Z" fill="#415e7c"/>
+<text x="502" y="200" font-size="15" fill="#415e7c" text-anchor="end" font-weight="400">Ibex</text>
+<text x="620" y="68" font-size="18" fill="#152e3b" text-anchor="start" font-weight="700">Dhrystone (DMIPS)</text>
+<rect x="620" y="383" width="470.00" height="1" fill="#e3eaef"/>
+<text x="610" y="388" font-size="14" fill="#415e7c" text-anchor="end" font-weight="400">0</text>
+<rect x="620" y="310" width="470.00" height="1" fill="#e3eaef"/>
+<text x="610" y="315" font-size="14" fill="#415e7c" text-anchor="end" font-weight="400">32</text>
+<rect x="620" y="237" width="470.00" height="1" fill="#e3eaef"/>
+<text x="610" y="242" font-size="14" fill="#415e7c" text-anchor="end" font-weight="400">64</text>
+<rect x="620" y="164" width="470.00" height="1" fill="#e3eaef"/>
+<text x="610" y="169" font-size="14" fill="#415e7c" text-anchor="end" font-weight="400">96</text>
+<rect x="620" y="91" width="470.00" height="1" fill="#e3eaef"/>
+<text x="610" y="96" font-size="14" fill="#415e7c" text-anchor="end" font-weight="400">128</text>
+<text x="620" y="408" font-size="14" fill="#415e7c" text-anchor="middle" font-weight="400">8</text>
+<text x="698" y="408" font-size="14" fill="#415e7c" text-anchor="middle" font-weight="400">11</text>
+<text x="776" y="408" font-size="14" fill="#415e7c" text-anchor="middle" font-weight="400">14</text>
+<text x="854" y="408" font-size="14" fill="#415e7c" text-anchor="middle" font-weight="400">17</text>
+<text x="932" y="408" font-size="14" fill="#415e7c" text-anchor="middle" font-weight="400">20</text>
+<text x="1010" y="408" font-size="14" fill="#415e7c" text-anchor="middle" font-weight="400">23</text>
+<text x="1088" y="408" font-size="14" fill="#415e7c" text-anchor="middle" font-weight="400">26</text>
+<text x="855" y="430" font-size="16" fill="#152e3b" text-anchor="middle" font-weight="400">Cell area (10³ µm²)</text>
+<path d="M641 268 L653 249" stroke="#00756b" opacity=".55"/>
+<circle cx="641" cy="268" r="5" fill="#00756b"/>
+<text x="653" y="254" font-size="15" fill="#00756b" text-anchor="start" font-weight="700">E async</text>
+<path d="M677 272 L689 272" stroke="#00756b" opacity=".55"/>
+<circle cx="677" cy="272" r="5" fill="#00756b"/>
+<text x="689" y="277" font-size="15" fill="#00756b" text-anchor="start" font-weight="700">E sync + Z</text>
+<path d="M696 331 L708 331" stroke="#415e7c" opacity=".55"/>
+<path d="M696 325 l6 6 -6 6 -6 -6Z" fill="#415e7c"/>
+<text x="708" y="336" font-size="15" fill="#415e7c" text-anchor="start" font-weight="400">PicoRV32 E</text>
+<path d="M731 378 L719 378" stroke="#415e7c" opacity=".55"/>
+<path d="M731 372 l6 6 -6 6 -6 -6Z" fill="#415e7c"/>
+<text x="719" y="383" font-size="15" fill="#415e7c" text-anchor="end" font-weight="400">SERV</text>
+<path d="M735 367 L747 367" stroke="#415e7c" opacity=".55"/>
+<path d="M735 361 l6 6 -6 6 -6 -6Z" fill="#415e7c"/>
+<text x="747" y="372" font-size="15" fill="#415e7c" text-anchor="start" font-weight="400">QERV</text>
+<path d="M773 297 L785 297" stroke="#415e7c" opacity=".55"/>
+<path d="M773 291 l6 6 -6 6 -6 -6Z" fill="#415e7c"/>
+<text x="785" y="302" font-size="15" fill="#415e7c" text-anchor="start" font-weight="400">FemtoRV32</text>
+<path d="M792 256 L780 237" stroke="#00756b" opacity=".55"/>
+<circle cx="792" cy="256" r="5" fill="#00756b"/>
+<text x="780" y="242" font-size="15" fill="#00756b" text-anchor="end" font-weight="700">I dual</text>
+<path d="M833 124 L845 124" stroke="#415e7c" opacity=".55"/>
+<path d="M833 118 l6 6 -6 6 -6 -6Z" fill="#415e7c"/>
+<text x="845" y="129" font-size="15" fill="#415e7c" text-anchor="start" font-weight="400">Hazard3 E</text>
+<path d="M835 329 L847 329" stroke="#415e7c" opacity=".55"/>
+<path d="M835 323 l6 6 -6 6 -6 -6Z" fill="#415e7c"/>
+<text x="847" y="334" font-size="15" fill="#415e7c" text-anchor="start" font-weight="400">PicoRV32 I</text>
+<path d="M847 253 L859 253" stroke="#00756b" opacity=".55"/>
+<circle cx="847" cy="253" r="5" fill="#00756b"/>
+<text x="859" y="258" font-size="15" fill="#00756b" text-anchor="start" font-weight="700">I dual + Z</text>
+<path d="M899 146 L911 146" stroke="#415e7c" opacity=".55"/>
+<path d="M899 140 l6 6 -6 6 -6 -6Z" fill="#415e7c"/>
+<text x="911" y="151" font-size="15" fill="#415e7c" text-anchor="start" font-weight="400">Hazard3 EM</text>
+<path d="M922 287 L934 287" stroke="#415e7c" opacity=".55"/>
+<path d="M922 281 l6 6 -6 6 -6 -6Z" fill="#415e7c"/>
+<text x="934" y="292" font-size="15" fill="#415e7c" text-anchor="start" font-weight="400">VexRiscv min</text>
+<path d="M970 115 L982 115" stroke="#415e7c" opacity=".55"/>
+<path d="M970 109 l6 6 -6 6 -6 -6Z" fill="#415e7c"/>
+<text x="982" y="120" font-size="15" fill="#415e7c" text-anchor="start" font-weight="400">Hazard3 I</text>
+<path d="M1045 137 L1033 175" stroke="#415e7c" opacity=".55"/>
+<path d="M1045 131 l6 6 -6 6 -6 -6Z" fill="#415e7c"/>
+<text x="1033" y="180" font-size="15" fill="#415e7c" text-anchor="end" font-weight="400">Hazard3 IM</text>
+<path d="M1074 105 L1062 86" stroke="#415e7c" opacity=".55"/>
+<path d="M1074 99 l6 6 -6 6 -6 -6Z" fill="#415e7c"/>
+<text x="1062" y="91" font-size="15" fill="#415e7c" text-anchor="end" font-weight="400">Ibex</text>
+</svg>

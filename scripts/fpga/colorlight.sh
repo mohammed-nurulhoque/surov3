@@ -11,13 +11,19 @@ cd "$ROOT"
 
 PROG=${1:-hello}
 oled=false
-ext=
+ext=_zmmul
+ZMMUL=${ZMMUL:-true}
+case "$ZMMUL" in
+  true) ;;
+  false) ext= ;;
+  *) echo "ZMMUL must be true or false" >&2; exit 1 ;;
+esac
 if [[ "$PROG" == oled ]]; then
   BOARD=${BOARD:-5a-75b-v8.2}
   ISA=${ISA:-rv32e}
   [[ "$BOARD/$ISA" == 5a-75b-v8.2/rv32e ]] || { echo "oled requires 5a-75b-v8.2 and rv32e" >&2; exit 1; }
   oled=true
-  ext=_zmmul
+  [[ "$ZMMUL" == true ]] || { echo "oled requires ZMMUL=true" >&2; exit 1; }
 fi
 BOARD=${BOARD:-5a-75b-v8.0}
 RAM=${RAM:-16384}
@@ -49,7 +55,7 @@ mkdir -p "$OUT"
 make -s -B -C sw soc PROG="$PROG" SOC_RAM="$RAM" SOC_CLOCK_HZ=25000000 \
   BUILD="$ROOT/$OUT/sw" ARCH="${ISA}_zicsr${ext}"
 scripts/sim.sh --main=surov3.soc.SuroSocVerilog --board=colorlight --led="$([ "$led" = - ] && echo false || echo true)" \
-  --xlen="${ISA:2:2}" --regCount="$regs" --ramBytes="$RAM" --oled="$oled" --zmmul="$oled" \
+  --xlen="${ISA:2:2}" --regCount="$regs" --ramBytes="$RAM" --oled="$oled" --zmmul="$ZMMUL" \
   --ramInit="$ROOT/$OUT/sw/soc/$PROG.bin" --out="$OUT" > "$OUT/spinal.log"
 
 {

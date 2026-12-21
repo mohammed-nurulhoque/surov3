@@ -35,7 +35,7 @@ for v in "${VARIANTS[@]}"; do
   rm -rf "$dir"
   mkdir -p "$dir"
   # shellcheck disable=SC2086
-  scripts/sim.sh --main=surov3.Surov3CoreVerilog $opts --rvfi=true --x0Guard=true --out="$dir/gen" \
+  scripts/sim.sh --main=surov3.Surov3CoreVerilog $opts --zmmul=false --rvfi=true --x0Guard=true --out="$dir/gen" \
     > "$dir/gen.log" 2>&1 || { echo "$name: generation failed (see $dir/gen.log)"; status=1; continue; }
   cp "$dir/gen/Surov3_RF_Top.v" "$dir/surov3.v"
   cp formal/wrapper.sv "$dir/"

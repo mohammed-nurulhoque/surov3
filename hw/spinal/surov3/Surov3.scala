@@ -23,7 +23,7 @@ case class SurovConfig(
   enableTraps: Boolean = false,
   // RISC-V Formal Interface output for riscv-formal (observation only).
   rvfi: Boolean = false,
-  enableZmmul: Boolean = false, // MUL, MULH, MULHSU, MULHU and RV64 MULW (no division)
+  enableZmmul: Boolean = true, // MUL, MULH, MULHSU, MULHU and RV64 MULW (no division)
 ) {
   require(xlen == 32 || xlen == 64, "xlen must be 32 or 64")
   require(regCount == 16 || regCount == 32, "regCount must be 16 (E) or 32 (I)")

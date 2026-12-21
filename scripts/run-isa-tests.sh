@@ -50,11 +50,13 @@ else
   done
   # Preserve the extension-off matrix. Exercise both RF timings, the small E
   # core, the dual-port ALU, multi-issue hazards and the trap decoder with it on.
+  RV32=("${RV32[@]/%/ --zmmul=false}")
+  RV64=("${RV64[@]/%/ --zmmul=false}")
   for cfg in "--regCount=16" "--regCount=16 --syncRF=false --x0Guard=true" \
              "--dualPort=true --zba=true" "--issueWidth=2 --syncRF=false" \
              "--issueWidth=4 --dualPort=true --zba=true" "--traps=true"; do
-    RV32+=("$cfg --zmmul=true")
-    RV64+=("--xlen=64 $cfg --zmmul=true")
+    RV32+=("$cfg")
+    RV64+=("--xlen=64 $cfg")
   done
   case "${XLEN:-both}" in
     32) CONFIGS=("${RV32[@]}") ;;
@@ -82,7 +84,7 @@ for cfg in "${CONFIGS[@]}"; do
   [[ "$cfg" == *"--traps=true"* ]] && dir=build/sw/isa-p
   tests=("$dir"/"${isa}"ui-*.elf)
   [[ "$cfg" == *"--zba=true"* ]] && tests+=("$dir"/"${isa}"uzba-*.elf)
-  if [[ "$cfg" == *"--zmmul=true"* ]]; then
+  if [[ "$cfg" != *"--zmmul=false"* ]]; then
     tests+=("$dir"/"${isa}"um-mul*.elf)
     if [[ "$cfg" == *"--traps=true"* ]]; then
       tests+=("$dir/$isa-zmmul-illegal.elf")

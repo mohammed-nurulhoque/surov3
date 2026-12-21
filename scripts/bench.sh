@@ -35,7 +35,7 @@ for cfg in "${CONFIGS[@]}"; do
   regs=$(sed -n 's/.*--regCount=\([0-9]*\).*/\1/p' <<< "$cfg"); regs=${regs:-32}
   base=$([ "$regs" = 16 ] && echo rv32e || echo rv32i)
   arch="${base}_zicsr"
-  [[ "$cfg" == *"--zmmul=true"* ]] && arch="${arch}_zmmul"
+  [[ "$cfg" != *"--zmmul=false"* ]] && arch="${arch}_zmmul"
   [[ "$cfg" == *"--zba=true"* ]] && arch="${arch}_zba"
 
   make -s -C sw dhrystone ARCH="$arch" > /dev/null 2>&1 || { echo "build failed for $arch"; continue; }

@@ -19,12 +19,12 @@ CORES=(
   "femtorv32:FEMTORV32:rv32i:$R/femtorv32_quark.v"
   "serv:SERV:rv32i:$(ls $R/serv/rtl/*.v | grep -v synth_wrapper | tr '\n' ' ')"
   "vexriscv:VEXRISCV:rv32i:$R/VexRiscv_Min.v"
-  "surov3_sync:SUROV3:rv32i:--syncRF=true"
-  "surov3_async:SUROV3:rv32i:--syncRF=false"
-  "surov3_dp_sync:SUROV3:rv32i:--syncRF=true --dualPort=true"
-  "surov3_dp_async:SUROV3:rv32i:--syncRF=false --dualPort=true"
-  "surov3e_sync:SUROV3:rv32e:--syncRF=true --regCount=16"
-  "surov3e_async:SUROV3:rv32e:--syncRF=false --regCount=16"
+  "surov3_sync:SUROV3:rv32i:--syncRF=true --zmmul=false"
+  "surov3_async:SUROV3:rv32i:--syncRF=false --zmmul=false"
+  "surov3_dp_sync:SUROV3:rv32i:--syncRF=true --dualPort=true --zmmul=false"
+  "surov3_dp_async:SUROV3:rv32i:--syncRF=false --dualPort=true --zmmul=false"
+  "surov3e_sync:SUROV3:rv32e:--syncRF=true --regCount=16 --zmmul=false"
+  "surov3e_async:SUROV3:rv32e:--syncRF=false --regCount=16 --zmmul=false"
 )
 [ $# -gt 0 ] && SEL=" $* " || SEL=""
 

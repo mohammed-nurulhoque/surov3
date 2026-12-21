@@ -15,7 +15,7 @@ BUILD  ?= $(ROOT)/build/sw
 COMMON := $(ROOT)/sw/common
 ISAENV := $(ROOT)/sw/isa-env
 
-ARCH ?= rv32i_zicsr
+ARCH ?= rv32i_zicsr_zmmul
 ABI  ?= $(if $(filter rv64%,$(ARCH)),lp64,ilp32)$(if $(filter rv32e% rv64e%,$(ARCH)),e)
 
 # ---------------------------------------------------------------- ISA tests

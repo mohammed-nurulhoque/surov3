@@ -1,6 +1,7 @@
 # SuroV3 iterative multiply
 
-`--zmmul=true` enables one radix-4 Booth unit per issue slot. Compile firmware with
+Each issue slot includes a radix-4 Booth unit by default. Use `--zmmul=false`
+to omit it. Compile firmware for the default multiplier with
 `-march=rv32e_zmmul` (or the corresponding I/64 base), **not** `-march=rv32em`:
 there is no divider. DIV/REM and unsupported OP-32 M encodings go to the existing
 illegal-instruction handler when Zmmul is enabled. `misa.M` stays clear.
@@ -83,7 +84,7 @@ cycle saving on a frequency-limited design. Leave Zmmul off for code that rarely
 
 ## Timing follow-up
 
-With all [timing changes](../README.md#area-and-timing-scriptssynthcomparesh),
+With all [timing changes](benchmarks.md#area-and-timing-scriptssynthcomparesh),
 Nangate45 logic area is 4189.0 µm² without Zmmul and 5187.5 µm² with it
 (+23.8%). Including the RF, the same builds map to 9133.4 and 9836.4 µm²
 (+7.7%). These are whole-extension costs, not the cost of the checkpoint.

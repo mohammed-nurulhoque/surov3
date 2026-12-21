@@ -13,13 +13,13 @@ mkdir -p build/synth
 
 # name : generator options
 VARIANTS=(
-  "surov3_sync:--syncRF=true"
-  "surov3_sync_nocnt:--syncRF=true --counters=false"
-  "surov3_sync_nocnt_x0g:--syncRF=true --counters=false --x0Guard=true"
-  "surov3_async_nocnt:--syncRF=false --counters=false"
-  "surov3e_sync_nocnt:--syncRF=true --counters=false --regCount=16"
+  "surov3_sync:--syncRF=true --zmmul=false"
+  "surov3_sync_nocnt:--syncRF=true --counters=false --zmmul=false"
+  "surov3_sync_nocnt_x0g:--syncRF=true --counters=false --x0Guard=true --zmmul=false"
+  "surov3_async_nocnt:--syncRF=false --counters=false --zmmul=false"
+  "surov3e_sync_nocnt:--syncRF=true --counters=false --regCount=16 --zmmul=false"
   "surov3e_sync_nocnt_zmmul:--syncRF=true --counters=false --regCount=16 --zmmul=true"
-  "surov3_sync_trap:--syncRF=true --traps=true"
+  "surov3_sync_trap:--syncRF=true --traps=true --zmmul=false"
 )
 for v in "${VARIANTS[@]}"; do
   name="${v%%:*}"
