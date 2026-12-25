@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Formal verification of surov3 with riscv-formal (SymbiYosys + boolector).
-#   scripts/formal/riscv-formal.sh [variant...]     variants: async sync dp_sync_zba traps rv64_zba
+#   scripts/formal/riscv-formal.sh [variant...]     see VARIANTS below
 # Each variant is generated with --rvfi=true into third_party/riscv-formal/cores/surov3_<variant>,
 # then every check (one instruction model per integer instruction, register / PC / ordering
 # consistency, and illegal-instruction and liveness checks with traps) runs as a bounded
@@ -23,6 +23,8 @@ VARIANTS=(
   "dp_sync_zba:--syncRF=true --dualPort=true --zba=true:rv32iZba:0"
   "traps:--syncRF=false --traps=true:rv32i:1"
   "rv64_zba:--xlen=64 --syncRF=true --zba=true:rv64iZba:0"
+  "forward:--forward=true --syncRF=true --traps=true:rv32i:1"
+  "rv64_forward:--forward=true --xlen=64 --syncRF=false --zba=true --barrelShifter=true:rv64iZba:0"
 )
 [ $# -gt 0 ] && SEL=" $* " || SEL=""
 

@@ -10,9 +10,10 @@
 #define STRIDE 24
 #endif
 
+    // Keep the .balign 16 multiply groups aligned after linking.
+    .option norelax
 RVTEST_RV32U
 RVTEST_CODE_BEGIN
-    .option norelax
     la s0, vectors
     la s1, end_vectors
 loop:

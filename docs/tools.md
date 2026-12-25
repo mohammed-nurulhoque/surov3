@@ -13,7 +13,8 @@ scripts/perf/run-perf.sh              # Dhrystone/CoreMark on all cores, same bi
 scripts/fetch-deps.sh --embench       # optional Embench-IoT sources for the multiplier study
 python3 scripts/perf/mul.py           # RV32E software vs. Zmmul + operand profiles; --isa rv32i for I
 scripts/perf/power.sh                 # gate-level activity + OpenSTA power (needs OpenSTA, see below)
-scripts/formal/riscv-formal.sh        # 5 configurations (DEPTH=20 by default)
+scripts/formal/riscv-formal.sh        # all configurations (DEPTH=20 by default)
+DEPTH=12 scripts/formal/riscv-formal.sh forward rv64_forward  # rd -> rs1 bypass
 DEPTH=14 scripts/formal/riscv-formal.sh rv64_zba  # RV64I + Zba only
 scripts/formal/rvfi-equiv.sh          # proves the --rvfi build equals the normal build
 scripts/formal/cex.py <check-dir>     # retired instructions of a failing proof's counterexample

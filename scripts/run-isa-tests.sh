@@ -58,6 +58,42 @@ else
     RV32+=("$cfg")
     RV64+=("--xlen=64 $cfg")
   done
+  # Exercise the barrel without feedback, and shNadd's retained r1 path with
+  # both RF timings, including the two-read-port and multi-issue cases.
+  for cfg in "--regCount=16" "--syncRF=false --zba=true" \
+             "--issueWidth=2 --dualPort=true --zba=true --zmmul=false" \
+             "--traps=true"; do
+    RV32+=("--barrelShifter=true $cfg")
+    RV64+=("--xlen=64 --barrelShifter=true $cfg")
+  done
+  # Single-port rd -> rs1 forwarding with both RF timings and shifters.
+  for cfg in "--regCount=16 --x0Guard=true --zba=true" \
+             "--regCount=16 --syncRF=false --barrelShifter=true" \
+             "--syncRF=false --zba=true --zmmul=false" "--traps=true"; do
+    RV32+=("--forward=true $cfg")
+    RV64+=("--xlen=64 --forward=true $cfg")
+  done
+  # Same-group bypass and multiplier arbitration. The unshared, non-forwarded
+  # two-wide case is already in the Zmmul matrix above.
+  for cfg in "--regCount=16 --forward=true --barrelShifter=true --x0Guard=true" \
+             "--sharedMul=true --zba=true" \
+             "--regCount=16 --forward=true --sharedMul=true --barrelShifter=true --x0Guard=true" \
+             "--syncRF=false --forward=true --sharedMul=true --zba=true" \
+             "--dualPort=true --sharedMul=true" \
+             "--syncRF=false --forward=true --zmmul=false"; do
+    RV32+=("--issueWidth=2 $cfg")
+    RV64+=("--xlen=64 --issueWidth=2 $cfg")
+  done
+  # Previous-group results into either rs1, independent of same-group RAW.
+  for cfg in "--regCount=16 --barrelShifter=true --x0Guard=true" \
+             "--regCount=16 --forward=true --barrelShifter=true --x0Guard=true" \
+             "--syncRF=false --sharedMul=true --zba=true" \
+             "--regCount=16 --forward=true --sharedMul=true --barrelShifter=true --x0Guard=true" \
+             "--syncRF=false --forward=true --sharedMul=true --zba=true" \
+             "--zmmul=false --zba=true"; do
+    RV32+=("--issueWidth=2 --groupForward=true $cfg")
+    RV64+=("--xlen=64 --issueWidth=2 --groupForward=true $cfg")
+  done
   case "${XLEN:-both}" in
     32) CONFIGS=("${RV32[@]}") ;;
     64) CONFIGS=("${RV64[@]}") ;;
@@ -107,6 +143,18 @@ for cfg in "${CONFIGS[@]}"; do
     done
   elif [[ "$cfg" == *"--issueWidth=2"* || "$cfg" == *"--issueWidth=4"* ]]; then
     tests+=("build/sw/isa/$isa-fence-group.elf")
+    if [[ "$cfg" == *"--issueWidth=2"* && "$cfg" != *"--dualPort=true"* &&
+          "$cfg" != *"--zmmul=false"* && "$cfg" != *"--counters=false"* ]]; then
+      pair=private
+      [[ "$cfg" == *"--sharedMul=true"* ]] && pair=shared
+      [[ "$cfg" == *"--forward=true"* ]] && pair+="-fwd"
+      tests+=("build/sw/isa-e/$isa-pair-$pair.elf")
+    fi
+    if [[ "$cfg" == *"--groupForward=true"* && "$cfg" != *"--counters=false"* ]]; then
+      tests+=("build/sw/isa-e/$isa-group-forward.elf")
+    fi
+  elif [[ "$cfg" == *"--forward=true"* && "$cfg" != *"--counters=false"* ]]; then
+    tests+=("build/sw/isa-e/$isa-forward.elf")
   fi
   name=$(echo "$cfg" | tr -d ' -' | tr '=' '_')
   log="$LOGDIR/$name.log"

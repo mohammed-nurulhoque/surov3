@@ -14,8 +14,18 @@ abstract class InstImpl(p: Pipeline) {
   protected def regMask(reg: UInt): Bits = B(1) << reg.resize(regBits)
 
   // --- Helpers for sync/async RF access ---
-  /** Get rs1 via rf1: sync uses readRsp(), async uses c.r1 */
-  protected def rs1(c: IExContext): UInt = if (p.cfg.syncRF) c.rf1.readRsp().asUInt else c.r1
+  /** S2 can use the ALU's rs1 selection for a bypass. Otherwise read directly. */
+  protected def rs1(c: IExContext): UInt =
+    if (p.cfg.dispatchForward) c.first
+    else if (p.cfg.syncRF) c.rfData.asUInt else c.r1
+
+  protected final def executeAlu(c: IExContext): Unit = {
+    val result = c.compute()
+    when(c.alu.io.ready) {
+      c.rf1.write(rv.rd(c.ir).resized, c.aluWriteback(result), guardZero = true)
+      p.finish(c.id)
+    }
+  }
 
   // --- Default Stage Access Definitions ---
 
@@ -67,9 +77,21 @@ abstract class InstImpl(p: Pipeline) {
     }
   }
 
-  /** S1: Read rs1 into c.r1. For sync RF, c.r1 gets stale data but rs1(c) works in S2. */
+  // Only async reads need a capture here. A synchronous RF already holds
+  // its response; don't route stale data through the operand registers.
+  protected final def requestRs1(c: IExContext): Unit = {
+    val data = c.readReg(rv.rs1(c.ir))
+    if (!p.cfg.syncRF) c.r1 := data.asUInt
+  }
+
+  protected final def requestRs2(c: IExContext): Unit = {
+    val addr = rv.rs2(c.ir)
+    val data = c.rf2.map(_.readReq(addr.resized)).getOrElse(c.readReg(addr))
+    if (!p.cfg.syncRF) c.r2 := data.asUInt
+  }
+
   def getS1(c: IExContext) = {
-    c.r1 := c.rf1.readReq(rv.rs1(c.ir).resized).asUInt
+    requestRs1(c)
     p.nextStage(c.id)
   }
   
@@ -93,50 +115,30 @@ class OpOpImpl(p: Pipeline, override val opcode: Opcode.E = Opcode.Op) extends I
     if (p.cfg.enableDualPort) 0
     else regMask(rv.rd(c.ir))  
   override def getS1(c: IExContext): Unit = {
-    c.r1 := c.rf1.readReq(rv.rs1(c.ir).resized).asUInt
-    if (p.cfg.enableDualPort)
-      c.r2 := c.rf2.get.readReq(rv.rs2(c.ir).resized).asUInt
+    requestRs1(c)
+    if (p.cfg.enableDualPort) requestRs2(c)
     p.nextStage(c.id)
   }
 
   override def getS2(c: IExContext): Unit = {
     if (p.cfg.enableDualPort) {
-      getExe(c)
+      executeAlu(c)
     } else {
       c.r1 := rs1(c)  // Save rs1 before rf1 is used for rs2
-      c.r2 := c.rf1.readReq(rv.rs2(c.ir).resized).asUInt
+      requestRs2(c)
       p.nextStage(c.id)
     }
   }
 
   override def getS3(c: IExContext): Unit = {
     if (!p.cfg.enableDualPort)
-      getExe(c)
-  }
-
-  private def getExe(c: IExContext): Unit = {
-    val (res, shamt_rem) = c.compute()
-    c.r1 := c.alu.io.shiftOut
-    // A synchronous port holds rs2. With an async RF, preserve r2 on shNadd.
-    when(!c.shiftAdd) { c.r2 := shamt_rem.resized }
-    when(c.alu.io.ready) {
-      c.rf1.write(rv.rd(c.ir).resized, c.aluWriteback(res), guardZero = true)
-      p.finish(c.id)
-    }
+      executeAlu(c)
   }
 }
 
 class OpImmImpl(p: Pipeline, override val opcode: Opcode.E = Opcode.OpImm) extends InstImpl(p) {
   override def getWritesS2(c: IExContext): Bits = regMask(rv.rd(c.ir))
-  override def getS2(c: IExContext): Unit = {
-    val (res, shamt_rem) = c.compute()
-    c.r1 := c.alu.io.shiftOut
-    c.r2 := shamt_rem.resized
-    when(c.alu.io.ready) {
-      c.rf1.write(rv.rd(c.ir).resized, c.aluWriteback(res), guardZero = true)
-      p.finish(c.id)
-    }
-  }
+  override def getS2(c: IExContext): Unit = executeAlu(c)
 }
 
 class AuipcImpl(p: Pipeline) extends InstImpl(p) {
@@ -192,11 +194,11 @@ class StoreImpl(p: Pipeline) extends InstImpl(p) {
     if (p.cfg.syncRF) {
       // Save the address while requesting the store data. Only S3 writes.
       c.r1 := c.sum
-      c.rf1.readReq(rv.rs2(c.ir).resized)
+      c.readReg(rv.rs2(c.ir))
       p.nextStage(c.id)
     } else {
       // Async: both values available, write immediately
-      val data = c.rf1.readReq(rv.rs2(c.ir).resized)
+      val data = c.readReg(rv.rs2(c.ir))
       p.dmem.write(c.sum, data, Some(rv.funct3(c.ir)))
       p.finish(c.id)
     }
@@ -204,7 +206,7 @@ class StoreImpl(p: Pipeline) extends InstImpl(p) {
   
   override def getS3(c: IExContext): Unit = {
     if (p.cfg.syncRF) {
-      p.dmem.write(c.r1, c.rf1.readRsp(), Some(rv.funct3(c.ir)))
+      p.dmem.write(c.r1, c.rfData, Some(rv.funct3(c.ir)))
       p.finish(c.id)
     }
   }
@@ -305,20 +307,28 @@ class FenceImpl(p: Pipeline) extends InstImpl(p) {
 
 class BranchImpl(p: Pipeline) extends InstImpl(p) {
   override def opcode: Opcode.E = Opcode.Branch
+  // A branch with rs1 supplied at dispatch reads rs2 one stage earlier.
+  // The hazard masks must describe that physical read, including during stalls.
   override def getReadsS1(c: IExContext) =
-    if (p.cfg.enableDualPort) 
+    if (p.cfg.enableDualPort)
       regMask(rv.rs1(c.ir)) | regMask(rv.rs2(c.ir))
+    else if (p.cfg.enableGroupForward)
+      regMask(Mux(c.forwarded, rv.rs2(c.ir), rv.rs1(c.ir)))
     else
       regMask(rv.rs1(c.ir))
   override def getReadsS2(c: IExContext): Bits =
     if (p.cfg.enableDualPort) 0
+    else if (p.cfg.enableGroupForward) Mux(c.forwarded, NoAccess, regMask(rv.rs2(c.ir)))
     else regMask(rv.rs2(c.ir))
   override val KillFollowing = true
 
   override def getS1(c: IExContext): Unit = {
-    c.r1 := c.rf1.readReq(rv.rs1(c.ir).resized).asUInt
-    if (p.cfg.enableDualPort)
-      c.r2 := c.rf2.get.readReq(rv.rs2(c.ir).resized).asUInt
+    when(c.forwarded) {
+      requestRs2(c)
+    } otherwise {
+      requestRs1(c)
+      if (p.cfg.enableDualPort) requestRs2(c)
+    }
     // Calculate the target now, but keep S1's sequential fetch for fall-through.
     p.pc2 := c.sum
     p.nextStage(c.id)
@@ -326,12 +336,12 @@ class BranchImpl(p: Pipeline) extends InstImpl(p) {
 
   override def getS2(c: IExContext): Unit = {
     p.fetch_jump(c, p.pc2)
-    if (p.cfg.enableDualPort) {
+    when(Bool(p.cfg.enableDualPort) || c.forwarded) {
       when(!c.branchTaken) { p.finish(c.id) }
       .otherwise { p.nextStage(c.id) }
-    } else {
+    } otherwise {
       c.r1 := rs1(c)  // Save rs1 before rf1 is used for rs2
-      c.r2 := c.rf1.readReq(rv.rs2(c.ir).resized).asUInt
+      requestRs2(c)
       p.nextStage(c.id)
     }
   }

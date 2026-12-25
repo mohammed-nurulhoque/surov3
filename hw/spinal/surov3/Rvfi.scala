@@ -51,7 +51,9 @@ class RvfiTracker(p: Pipeline) extends Area {
     if (cfg.syncRF) (RegNext(read && !ending) init(False), RegNext(port.addr), port.readData)
     else (read, port.addr, port.readData)
   }
-  private val reads = Seq(readObservation(c.rf1)) ++ c.rf2.map(readObservation)
+  // A bypass consumes r1 in S2 without issuing a physical rs1 read.
+  private val reads = Seq(readObservation(c.rf1)) ++ c.rf2.map(readObservation) ++
+    Option.when(cfg.enableForward)((c.forwarded && c.stage === Stage.S2, rs1.resize(regBits), c.r1.asBits))
 
   private class Operand(field: UInt) {
     val held = Reg(Bool()) init(False)

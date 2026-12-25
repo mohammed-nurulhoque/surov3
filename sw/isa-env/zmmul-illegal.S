@@ -16,8 +16,9 @@ _start:
     bne a2, a3, fail
 
     .macro illegal opcode, funct3
+    // Match the preceding rd: lookahead must not skip the illegal-op check.
     la a4, 1f
-1:  .insn r \opcode, \funct3, 1, a2, a0, a1
+1:  .insn r \opcode, \funct3, 1, a2, a4, a1
     j fail
     .endm
     illegal 0x33, 4       // DIV, DIVU, REM, REMU

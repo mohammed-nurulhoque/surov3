@@ -1,5 +1,82 @@
 # RV32 results
 
+## Embench-IoT 1.0 across RV32E cores
+
+![Best whole-suite geomean and throughput per kGE relative to Ibex micro](nangate45-embench.svg)
+
+Each configuration runs all 19 kernels under both GCC 15.2 and Clang 23.1.8
+at `-O3`. The bars use the faster **complete suite**, normalized to Ibex
+micro's faster suite. [Per-kernel cycles](embench.csv) · [Method and other charts](nangate45.md)
+
+## Two-wide forwarding and multiplier sharing
+
+RV32E + Zmmul, full barrel, one synchronous RF port per slot, `x0Guard`,
+no traps or counters. Each compiler's binaries are identical across designs.
+The 64 KiB testbench returns one aligned issue group per fetch in one cycle;
+the data port stays 32 bits. These short simulations use Clang 23.1.8
+`-mtune=surov3` for CoreMark (two CRC-checked iterations), GCC 15.2 for
+Dhrystone (100 iterations) and GCC for the faster whole 19-kernel Embench
+suite. They are not official benchmark scores.
+
+- Plain two-wide scores 1.559 CoreMark/MHz and 0.640 DMIPS/MHz.
+  [Local forwarding](core.md) alone reaches 1.696 and 0.657; next-group
+  forwarding alone reaches 1.650 and 0.657. Together they reach **1.798
+  and 0.674**. Four-wide without forwarding reaches 1.703 and 0.735.
+  Local forwarding saves one cycle per accepted read on Clang CoreMark
+  (1,282,683 → 1,179,561 cycles). Adding next-group forwarding saves
+  67,258 more cycles from 125,059 forwarded operands: the other slot can
+  still determine when the group finishes.
+- [Sharing one multiplier](zmmul.md#two-wide-multiplier-sharing) changes
+  neither control benchmark. With both bypasses, Embench gains 9.36% over
+  plain two-wide at equal clocks with private multipliers, 8.90% with one.
+  Only `edn` (+7.20% cycles) and `aha-mont64` (+0.93%) slow down on GCC
+  when sharing, costing 0.41% on the geomean.
+- Nangate45 typical, core plus flop RF, no RAM or wiring: plain two-wide
+  maps to 21.188 kGE. Local bypass plus sharing costs 21.166 kGE and gains
+  8.74% on CoreMark/MHz and 4.25% on Embench. Adding next-group forwarding
+  speeds up all 19 kernels (geomean +4.46%) but raises area to 23.355 kGE
+  and lowers the OpenSTA estimate from 665 to 614 MHz. The longest path
+  now runs from slot 0's stage register to slot 1's `r1`. At each design's
+  estimated maximum clock, adding this bypass reduces CoreMark by 2.1%.
+- ECP5-25F speed grade 7: plain two-wide uses 7,171 LUT4 at 54.45 MHz,
+  local plus shared uses 6,615 at 55.92 MHz, and all three options use
+  6,379 at 47.59 MHz. LUT4 counts exclude the wrapper. Frequencies are
+  nextpnr medians across seeds 1–5 with registered I/O, not SoC measurements.
+
+After `source env.sh` and `scripts/fetch-deps.sh --embench`, run
+`python3 scripts/perf/issue_width.py --clang ../llvm-project/build-surov3/bin/clang`.
+Omit `--clang` for GCC only or add `--quick` for just the controls.
+`build/perf/issue-width/cycles.csv` (`quick.csv` for the short run) contains
+per-compiler cycle counts. Embench ratios there use **plain two-wide with
+the same compiler**, not Ibex, as the reference.
+
+## Earlier Clang tuning study (23.1.8, before forwarding-aware scheduling)
+
+On the synchronous single-port SuroV3 with Zmmul, `-mtune=surov3` versus
+generic Clang gave **1.0146× on RV32E** and **1.0173× on RV32I**. Each is
+the equal-weight geometric mean of generic cycles divided by tuned cycles
+over all 19 kernels, not an official reference-board score. Both builds use
+the same ISA, ABI, GCC 15.2 linker/runtime, newlib-nano and 64 KiB perf bench.
+Only the trigger interval counts (`CPU_MHZ=1`, one warmup); all 76 runs
+passed the upstream checks.
+
+SuroV3 keeps LLVM's default loop unrolling. The more aggressive RISC-V
+policy gave 1.0220× and 1.0322× respectively, but increased RV32I CoreMark
+text from 17,136 to 30,384 bytes. The perf bench has no instruction-cache
+miss penalty.
+
+Use a Clang build with the SuroV3 scheduling model and tuning patches:
+
+```bash
+source env.sh
+scripts/fetch-deps.sh --embench
+python3 scripts/perf/embench.py --clang ../llvm-project/build-surov3/bin/clang
+```
+
+Pass `--isa rv32e` or `--isa rv32i` to run just one configuration.
+Per-kernel results are in `build/embench/<isa>/cycles.csv`. This is separate
+from the [multiplier study](zmmul.md), which uses a ten-kernel subset.
+
 ## Dhrystone (`scripts/bench.sh`, GCC 15.2 `-O3`, newlib-nano, 200 runs)
 
 | Config | CPI | DMIPS/MHz |

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>SuroV3 · Datapath explorer</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./view.mjs"></script>
+</head>
+<body>
+<main>
+  <header>
+    <h1><span class="mark" aria-hidden="true">Ⅲ</span> SuroV3 <span>Datapath explorer</span></h1>
+    <small>RV32I + Zmmul · 1 issue · Sync RF</small>
+  </header>
+  <div class="toolbar">
+    <button id="reset" title="Reset to cycle 1" aria-label="Reset">↺</button>
+    <button id="prev" title="Previous cycle (←)" aria-label="Previous cycle">◀</button>
+    <button id="play" title="Run or pause (Space)">▶ Run</button>
+    <button id="step" title="Next cycle (→)">Cycle →</button>
+    <button id="next" title="Next instruction (N)">Instruction ⇥</button>
+    <select id="speed" aria-label="Cycles per second">
+      <option value="1">1 Hz</option><option value="2" selected>2 Hz</option>
+      <option value="5">5 Hz</option><option value="12">12 Hz</option>
+    </select>
+    <div class="counts">Cycle <b id="cycle"></b> Retired <b id="retired"></b></div>
+  </div>
+  <div class="layout">
+    <aside>
+      <div class="bar"><label for="example">Program</label>
+        <select id="example">
+          <option>Sum of squares</option><option>Byte lanes</option><option>Shift &amp; sign</option>
+          <option>Booth checkpoint</option><option>Call &amp; return</option><option disabled>Custom</option>
+        </select>
+      </div>
+      <div id="listing" aria-label="Assembled program"></div>
+      <textarea id="source" aria-label="RISC-V assembly" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off" hidden></textarea>
+      <div class="actions">
+        <button id="edit">Edit assembly</button>
+        <button id="assemble" hidden>Load program</button>
+        <button id="cancel" hidden>Cancel</button>
+        <span id="origin">0x1000</span>
+      </div>
+      <div id="error" role="alert"></div>
+      <div class="bar state">
+        <button id="registers" aria-pressed="true">Registers</button>
+        <button id="memory" aria-pressed="false">Data RAM</button>
+        <button id="format" title="Toggle decimal / hexadecimal">DEC</button>
+      </div>
+      <div id="state"></div>
+    </aside>
+    <section aria-label="Cycle view">
+      <div class="focus">
+        <div class="current"><code id="pc"></code><strong id="instruction"></strong><code id="encoding"></code></div>
+        <div id="stages" aria-label="Cycles of this instruction"></div>
+      </div>
+      <div class="canvas" tabindex="0" aria-label="Datapath, scroll horizontally on small screens">
+        <svg viewBox="0 0 846 566" role="img" aria-labelledby="diagram-title">
+          <title id="diagram-title">Active transfers on the SuroV3 datapath</title>
+          <defs>
+            <marker id="arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+              <path d="M0 0L6 3L0 6Z" fill="var(--teal)"/>
+            </marker>
+          </defs>
+          <g id="tracks"></g><g id="active"></g><g id="units"></g>
+        </svg>
+      </div>
+      <div class="explain" aria-live="polite">
+        <span id="stage"></span><div><strong id="title"></strong><p id="note"></p></div>
+      </div>
+      <div class="legend"><span>Active path</span><span>Updated state</span><span>Idle</span><span id="progress"></span></div>
+    </section>
+  </div>
+  <details>
+    <summary>How to read this model · Assembly reference</summary>
+    <p>Start at S1 of the first instruction. Each frame shows a clock edge: arrows show the transfers, values show the state after the edge. S1–S3 are successive states of one instruction, not overlapping pipeline stages. S0 waits for fetch after a one-cycle upper immediate. The schematic groups muxes and omits inactive control signals. It’s a teaching model, not an RTL waveform.</p>
+    <p>Use ← / → for cycles, N for the next instruction and Space to run. Select a cycle tile to jump within an instruction. Edit assembly and load with Ctrl / ⌘ + Enter. Programs start at 0x1000; registers and a separate 4 KiB data RAM start at zero. Use aligned addresses. Falling off the end, ECALL or EBREAK stops execution. History is capped at 10,000 cycles.</p>
+    <p>RV32I integer arithmetic, shifts, loads, stores, branches, JAL, JALR, LUI, AUIPC, FENCE, FENCE.I and all four Zmmul instructions. Use x0–x31 or ABI names, named labels, decimal, 0x or 0b literals, and # comments. Pseudos: li, mv, nop, j, ret, beqz, bnez. No ELF, data directives, CSRs, traps, self-modifying code or device I/O.</p>
+  </details>
+</main>
+</body>
+</html>

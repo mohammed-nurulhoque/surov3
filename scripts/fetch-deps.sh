@@ -34,6 +34,19 @@ if [ "${1:-}" = --embench ] && [ ! -d embench-iot ]; then
 fi
 
 cd refcores
+if [ "${1:-}" = --machine ]; then
+  fetch_core() {
+    if [ ! -d "$1" ]; then
+      git init -q "$1"
+      git -C "$1" remote add origin "https://github.com/$2.git"
+      git -C "$1" fetch --depth 1 origin "$3"
+      git -C "$1" checkout -q --detach FETCH_HEAD
+    fi
+  }
+  fetch_core cve2 openhwfoundation/cve2 48e6c278868278fe24e8f7d7bfd7a1dff4d10e8e
+  fetch_core hazard-stock Wren6991/Hazard3 8af992930f71a69b0e06c38734c1094f41a05ca0
+  fetch_core ibex-stock lowRISC/ibex refs/tags/v2.1.0:refs/tags/v2.1.0
+fi
 [ -f picorv32.v ] || curl -sfL -o picorv32.v https://raw.githubusercontent.com/YosysHQ/picorv32/main/picorv32.v
 [ -f femtorv32_quark.v ] || curl -sfL -o femtorv32_quark.v \
   https://raw.githubusercontent.com/BrunoLevy/learn-fpga/master/FemtoRV/RTL/PROCESSOR/femtorv32_quark.v

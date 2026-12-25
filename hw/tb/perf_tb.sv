@@ -12,9 +12,15 @@
 // +define+GATELEVEL: the core is a synthesized netlist (parameters already applied).
 // +define+POWER: dump switching activity (+saif=file) between the markers, then stop.
 // +define+PROFILE_MUL: single-issue Surov3 with RVFI, for scripts/perf/mul.py.
+// -GISSUE_WIDTH=N: match Surov3's --issueWidth=N (1, 2 or 4). Only fetch widens.
+// CORE_PARAMS overrides upstream RTL parameters for the RV32E comparison.
+`ifndef CORE_PARAMS
+  `define CORE_PARAMS
+`endif
 `timescale 1ns/1ps
-module tb;
+module tb #(parameter int ISSUE_WIDTH = 1);
   localparam [31:0] IO_BASE = 32'h00F0_0000;
+  localparam int FETCH_SHIFT = 2 + $clog2(ISSUE_WIDTH);
 
   logic clk = 0;
   always #5 clk = ~clk;
@@ -27,7 +33,7 @@ module tb;
   // generic ports driven by the core adapter below
   logic        i_req;
   logic [31:0] i_addr;
-  logic [31:0] i_rdata;
+  logic [32*ISSUE_WIDTH-1:0] i_rdata;
   logic        d_req, d_we;
   logic [3:0]  d_wmask;
   logic [31:0] d_addr, d_wdata;
@@ -59,14 +65,24 @@ module tb;
 `endif
 
   wire d_io = d_addr[31:20] == IO_BASE[31:20];
+`ifdef CORE_HAZARD
+  // AHB can accept a read address while the previous write data is valid.
+  logic [31:0] ahb_addr;
+  logic [1:0] ahb_trans;
+  logic ahb_write;
+  wire read_req = ahb_trans[1] && !ahb_write;
+  wire [31:0] read_addr = ahb_addr;
+`else
+  wire read_req = d_req && !d_we;
+  wire [31:0] read_addr = d_addr;
+`endif
 
   always @(posedge clk) begin
     if (!reset && i_req) begin
-      i_rdata <= mem[i_addr[15:2]];
-      reads <= reads + 1;
+      for (int lane = 0; lane < ISSUE_WIDTH; lane++)
+        i_rdata[32*lane +: 32] <= mem[i_addr[15:2] + 14'(lane)];
     end
-    if (!reset && d_req) begin
-      if (d_we) begin
+    if (!reset && d_req && d_we) begin
         if (d_io) begin
           case (d_addr[7:0])
             8'h00: begin $write("%c", d_wdata[7:0]); $fflush(); end
@@ -102,11 +118,17 @@ module tb;
             if (d_wmask[b]) mem[d_addr[15:2]][8*b +: 8] <= d_wdata[8*b +: 8];
           writes <= writes + 1;
         end
-      end else begin
-        d_rdata <= d_io ? cycle[31:0] : mem[d_addr[15:2]];
-        if (!d_io) reads <= reads + 1;
-      end
     end
+    if (!reset && read_req) begin
+      d_rdata <= read_addr[31:20] == IO_BASE[31:20] ? cycle[31:0] : mem[read_addr[15:2]];
+`ifdef CORE_HAZARD
+      if (d_we && !d_io && read_addr[31:2] == d_addr[31:2])
+        for (int b = 0; b < 4; b++)
+          if (d_wmask[b]) d_rdata[8*b +: 8] <= d_wdata[8*b +: 8];
+`endif
+    end
+    // Preserve the archived metric: cycles with at least one RAM read.
+    if (!reset && (i_req || (read_req && read_addr[31:20] != IO_BASE[31:20]))) reads <= reads + 1;
   end
 
   initial begin
@@ -116,9 +138,22 @@ module tb;
     end
     if (!$value$plusargs("saif=%s", saif)) saif = "activity.saif";
     $readmemh(prog, mem);
+`ifdef CORE_IBEX
+    // Generate an actual asynchronous reset edge even when the core clock
+    // is gated off at time zero (including one-hot recoded multiplier FFs).
+    reset = 0;
+    #1 reset = 1;
+`endif
     repeat (5) @(posedge clk);
     reset = 0;
+`ifdef EMBENCH
+    // Includes warmup and verification; some kernels use software FP.
+    repeat (1_000_000_000) @(posedge clk);
+`elsif CORE_IBEX
+    repeat (5_000_000) @(posedge clk);
+`else
     repeat (400_000_000) @(posedge clk);
+`endif
     $display("PERF timeout");
     $finish;
   end
@@ -139,7 +174,11 @@ module tb;
   assign d_addr = mem_addr;
   assign d_wdata = mem_wdata;
   picorv32
-`ifndef GATELEVEL
+`ifdef EMBENCH
+  `CORE_PARAMS
+`elsif GATELEVEL
+  // Parameters already applied.
+`else
   #(
     .ENABLE_COUNTERS(0), .ENABLE_COUNTERS64(0), .LATCHED_MEM_RDATA(1),
     .TWO_STAGE_SHIFT(0), .CATCH_MISALIGN(0), .CATCH_ILLINSN(0)
@@ -221,20 +260,88 @@ module tb;
     .dBusWishbone_SEL(dsel), .dBusWishbone_ERR(1'b0), .dBusWishbone_CTI(), .dBusWishbone_BTE(),
     .clk(clk), .reset(reset)
   );
+`elsif CORE_HAZARD
+  logic [1:0] i_trans;
+  logic [2:0] ahb_size;
+  assign i_req = i_trans[1];
+  assign d_req = d_we;
+  always @(posedge clk) begin
+    d_we <= !reset && ahb_trans[1] && ahb_write;
+    d_addr <= ahb_addr;
+    d_wmask <= (ahb_size == 0 ? 4'b0001 : ahb_size == 1 ? 4'b0011 : 4'b1111) << ahb_addr[1:0];
+  end
+  hazard3_cpu_2port `CORE_PARAMS core (
+    .clk(clk), .clk_always_on(clk), .rst_n(!reset),
+    .pwrup_ack(1'b1), .unblock_in(1'b0), .fence_rdy(1'b1),
+    .i_haddr(i_addr), .i_htrans(i_trans), .i_hrdata(i_rdata), .i_hready(1'b1), .i_hresp(1'b0),
+    .d_haddr(ahb_addr), .d_htrans(ahb_trans), .d_hwrite(ahb_write), .d_hsize(ahb_size),
+    .d_hwdata(d_wdata), .d_hrdata(d_rdata), .d_hready(1'b1), .d_hresp(1'b0), .d_hexokay(1'b1),
+    .dbg_req_halt('0), .dbg_req_halt_on_reset('0), .dbg_req_resume('0), .dbg_data0_rdata('0),
+    .dbg_instr_data('0), .dbg_instr_data_vld('0), .dbg_sbus_addr('0), .dbg_sbus_write('0),
+    .dbg_sbus_size('0), .dbg_sbus_vld('0), .dbg_sbus_wdata('0),
+    .mhartid_val('0), .eco_version('0), .irq('0), .soft_irq('0), .timer_irq('0)
+  );
+`elsif CORE_OBI
+  // OBI: accept every request, return the response on the next cycle.
+  logic i_valid, d_valid;
+  always @(posedge clk) begin
+    i_valid <= !reset && i_req;
+    d_valid <= !reset && d_req;
+  end
+`ifdef CORE_IBEX
+  // Ibex starts at boot_addr + 0x80. One ROM jump at -128 reaches the
+  // unchanged benchmark at zero, before the timed region.
+  // Allow the gated clock to settle before changing synchronous responses
+  // in zero-delay gate simulation. Keep one cycle of bus latency.
+  logic boot_jump;
+  logic [31:0] ibex_instr, ibex_data;
+  logic ibex_iv, ibex_dv;
+  always @(posedge clk) boot_jump <= i_req && i_addr == 32'hffff_ff80;
+  assign #1 ibex_instr = boot_jump ? 32'h0800006f : i_rdata;
+  assign #1 ibex_data = d_rdata;
+  assign #1 ibex_iv = i_valid;
+  assign #1 ibex_dv = d_valid;
+  ibex_top `CORE_PARAMS core (
+    .clk_i(clk), .rst_ni(!reset), .test_en_i(1'b0), .hart_id_i('0),
+    .boot_addr_i(32'hffff_ff00), .fetch_enable_i(4'b0101), .ram_cfg_i('0),
+    .instr_addr_o(i_addr), .instr_rdata_i(ibex_instr),
+    .instr_rvalid_i(ibex_iv), .data_rvalid_i(ibex_dv), .data_rdata_i(ibex_data),
+    .instr_err_i(1'b0), .instr_rdata_intg_i('0), .data_rdata_intg_i('0),
+    .scramble_key_valid_i('0), .scramble_key_i('0), .scramble_nonce_i('0),
+`else
+  cve2_core `CORE_PARAMS core (
+    .clk_i(clk), .rst_ni(!reset), .test_en_i(1'b0), .hart_id_i('0),
+    .boot_addr_i('0), .fetch_enable_i(1'b1),
+    .instr_addr_o(i_addr), .instr_rdata_i(i_rdata), .instr_err_i(1'b0),
+    .instr_rvalid_i(i_valid), .data_rvalid_i(d_valid), .data_rdata_i(d_rdata),
+    .x_issue_ready_i('0), .x_issue_resp_i('0), .x_result_valid_i('0), .x_result_i('0),
+    .dm_halt_addr_i('0), .dm_exception_addr_i('0),
+`endif
+    .instr_req_o(i_req), .instr_gnt_i(1'b1),
+    .data_req_o(d_req), .data_gnt_i(1'b1),
+    .data_we_o(d_we), .data_be_o(d_wmask), .data_addr_o(d_addr),
+    .data_wdata_o(d_wdata), .data_err_i(1'b0),
+    .irq_software_i('0), .irq_timer_i('0), .irq_external_i('0),
+    .irq_fast_i('0), .irq_nm_i('0), .debug_req_i('0)
+  );
 `elsif CORE_SUROV3
   // Native synchronous ports (Surov3_RF_Top generated with resetVector=0).
   logic imem_valid, dmem_valid, dmem_wren;
-  logic [29:0] imem_addr, dmem_addr;
+  logic [31-FETCH_SHIFT:0] imem_addr;
+  logic [29:0] dmem_addr;
   logic [31:0] dmem_wdata;
   logic [3:0] dmem_wmask;
   assign i_req = imem_valid;
-  assign i_addr = {imem_addr, 2'b00};
+  assign i_addr = {imem_addr, {FETCH_SHIFT{1'b0}}};
   assign d_req = dmem_valid;
   assign d_we = dmem_wren;
   assign d_wmask = dmem_wmask;
   assign d_addr = {dmem_addr, 2'b00};
   assign d_wdata = dmem_wdata;
   Surov3_RF_Top core (
+`ifdef SURO_TRAPS
+    .irq_timer(1'b0), .irq_external(1'b0), .irq_software(1'b0),
+`endif
     .clk(clk), .reset(reset), .trap(),
     .imemIF_addr(imem_addr), .imemIF_valid(imem_valid), .imemIF_readData(i_rdata), .imemIF_ready(1'b1),
     .dmemIF_addr(dmem_addr), .dmemIF_valid(dmem_valid), .dmemIF_readData(d_rdata),

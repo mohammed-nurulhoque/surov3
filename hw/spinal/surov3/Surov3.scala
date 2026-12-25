@@ -9,7 +9,7 @@ case class SurovConfig(
   regCount: Int = 32,
   enableDualPort: Boolean = false,
   issueWidth: Int = 1,
-  enableForward: Boolean = false,
+  enableForward: Boolean = false, // sequential rs1 bypass or slot 0 -> slot 1
   xlen: Int = 32,
   syncRF: Boolean = true,  // true = sync read (1 cycle latency), false = async read (combinational)
   enableZba: Boolean = false,  // Zba address generation extension (sh1add, sh2add, sh3add)
@@ -24,6 +24,9 @@ case class SurovConfig(
   // RISC-V Formal Interface output for riscv-formal (observation only).
   rvfi: Boolean = false,
   enableZmmul: Boolean = true, // MUL, MULH, MULHSU, MULHU and RV64 MULW (no division)
+  enableBarrelShifter: Boolean = false, // complete ordinary shifts in one execute step
+  enableSharedMul: Boolean = false, // one Booth unit for both slots of a two-wide group
+  enableGroupForward: Boolean = false, // either outgoing rd -> either incoming rs1
 ) {
   require(xlen == 32 || xlen == 64, "xlen must be 32 or 64")
   require(regCount == 16 || regCount == 32, "regCount must be 16 (E) or 32 (I)")
@@ -31,6 +34,15 @@ case class SurovConfig(
     "resetVector must be word aligned and fit XLEN")
   require(!enableTraps || issueWidth == 1, "enableTraps requires issueWidth = 1")
   require(!rvfi || issueWidth == 1, "rvfi requires issueWidth = 1")
+  require(!enableForward || ((issueWidth == 1 || issueWidth == 2) && !enableDualPort),
+    "enableForward requires issueWidth = 1 or 2 and a single RF port per slot")
+  require(!enableSharedMul || (issueWidth == 2 && enableZmmul),
+    "enableSharedMul requires issueWidth = 2 and Zmmul")
+  require(!enableGroupForward || (issueWidth == 2 && !enableDualPort),
+    "enableGroupForward requires issueWidth = 2 and a single RF port per slot")
+  val sequentialForward = enableForward && issueWidth == 1
+  val pairForward = enableForward && issueWidth == 2
+  val dispatchForward = sequentialForward || enableGroupForward
 
   // RV64 still fetches four bytes per instruction.
   val fetchBytes = 4 * issueWidth
@@ -42,7 +54,9 @@ case class SurovConfig(
     s"w${issueWidth}_r${regCount}_${if (enableDualPort) "dp" else "sp"}_${if (syncRF) "sync" else "async"}" +
     (if (enableZba) "_zba" else "") + (if (!enableCounters) "_nocnt" else "") + (if (x0Guard) "_x0g" else "") +
     (if (enableTraps) "_trap" else "") + (if (rvfi) "_rvfi" else "") +
-    (if (enableZmmul) "_zmmul" else "")
+    (if (enableZmmul) "_zmmul" else "") + (if (enableBarrelShifter) "_barrel" else "") +
+    (if (enableForward) "_fwd" else "") + (if (enableGroupForward) "_gfwd" else "") +
+    (if (enableSharedMul) "_sharedmul" else "")
 }
 
 object SurovConfig {
@@ -56,9 +70,13 @@ object SurovConfig {
       regCount       = int("regCount", d.regCount),
       enableDualPort = bool("dualPort", d.enableDualPort),
       issueWidth     = int("issueWidth", d.issueWidth),
+      enableForward  = bool("forward", d.enableForward),
+      enableGroupForward = bool("groupForward", d.enableGroupForward),
       syncRF         = bool("syncRF", d.syncRF),
       enableZba      = bool("zba", d.enableZba),
       enableZmmul    = bool("zmmul", d.enableZmmul),
+      enableSharedMul = bool("sharedMul", d.enableSharedMul),
+      enableBarrelShifter = bool("barrelShifter", d.enableBarrelShifter),
       enableCounters = bool("counters", d.enableCounters),
       x0Guard        = bool("x0Guard", d.x0Guard),
       enableTraps    = bool("traps", d.enableTraps),
@@ -239,18 +257,29 @@ class IExContext(cfg: SurovConfig, val id: Int,
 
   val r1 = Reg(UInt(cfg.xlen bits)).simPublic()
   val r2 = Reg(UInt(cfg.xlen bits)).simPublic()
-  val alu = new Alu(cfg.xlen).setName(s"alu_$id")
+  // An rs1 supplied at dispatch stays in r1 until the first *active* S2.
+  val forwarded = if (cfg.dispatchForward) RegInit(False) else False
+  if (cfg.dispatchForward) when(stage === Stage.S2 && !stall) { forwarded := False }
+  val wrote = if (cfg.enableGroupForward) RegInit(False) else False
+  val alu = new Alu(cfg.xlen, cfg.enableBarrelShifter).setName(s"alu_$id")
 
   val rf1 = PortIF.rf(cfg.xlen, cfg.regCount, writable = true)
   rf1.addr.assignDontCare(); rf1.valid := False; rf1.wren.get := False; rf1.writeData.get.assignDontCare()
   val rf2 = Option.when(cfg.enableDualPort)(PortIF.rf(cfg.xlen, cfg.regCount, writable = false))
   rf2.foreach { r => r.addr.assignDontCare(); r.valid := False }
 
+  // Pipeline supplies slot 1's write-through response on a same-cycle RAW.
+  val rfData = if (cfg.pairForward && id == 1) Bits(cfg.xlen bits) else rf1.readRsp()
+  def readReg(addr: UInt): Bits = {
+    rf1.readReq(addr.resized)
+    rfData
+  }
+
   private val func = rv.funct3(ir)
   private val regOp = op === Opcode.Op || op === Opcode.Op32
   private val arithShift = if (cfg.xlen == 32) ir(30) else ir(30) && (ir(5) || func === rv.F3_SR)
-  alu.io.prevData := r1
-  alu.io.prevAmt := r2(log2Up(cfg.xlen) - 1 downto 0)
+  alu.io.prevData.foreach(_ := r1)
+  alu.io.prevAmt.foreach(_ := r2(log2Up(cfg.xlen) - 1 downto 0))
   alu.io.f3 := func
   alu.io.start := start
   alu.io.shadd := shiftAdd
@@ -258,44 +287,52 @@ class IExContext(cfg: SurovConfig, val id: Int,
 
   // Only the instructions that consume the sum matter for these selects.
   // S1: PC + U (AUIPC), J (JAL) or B (branch). S2: rs1 + I or S (store).
-  // Register ops and branch comparisons use S3, or S2 with two read ports.
+  // Forwarded branches can compare in S2, just like a second read port.
   // Pipeline.build still gates all side effects on instruction dispatch.
   private val pcOffset = Mux(!ir(6), rv.imm_u(ir, cfg.xlen),
     Mux(ir(3), rv.imm_j(ir, cfg.xlen), rv.imm_b(ir, cfg.xlen)))
   private val offset = Mux(ir(5) && !ir(6), rv.imm_s(ir, cfg.xlen), rv.imm_i(ir, cfg.xlen))
   private val useRegs = if (cfg.enableDualPort)
     stage === Stage.S2 && (regOp || op === Opcode.Branch)
-  else stage === Stage.S3
+  else stage === Stage.S3 || (stage === Stage.S2 && forwarded && op === Opcode.Branch)
 
-  private val first = if (!cfg.syncRF) r1
+  val first = if (!cfg.syncRF) r1
     else if (cfg.enableDualPort) {
       // Only shNadd needs to feed a shift result into the adder.
       if (cfg.enableZba) Mux(start, rf1.readRsp().asUInt, r1) else rf1.readRsp().asUInt
-    } else Mux(stage === Stage.S2, rf1.readRsp().asUInt, r1)
-  private val second = if (!cfg.syncRF) r2 else rf2.getOrElse(rf1).readRsp().asUInt
+    } else Mux(stage === Stage.S2 && !forwarded, rfData.asUInt, r1)
+  private val second = if (!cfg.syncRF) r2 else rf2.map(_.readRsp()).getOrElse(rfData).asUInt
   private val operand = Mux(useRegs, second, Mux(stage === Stage.S1, pcOffset, offset))
   alu.io.srcA := Mux(stage === Stage.S1, pc, first)
   alu.io.srcB := operand
 
   def sum: UInt = alu.io.sumOut
 
-  // The IR is held from S1 through retirement, including stalls and repeated
-  // shifts. These controls can therefore be sampled every cycle without enables.
-  // S1 always adds, even before the first instruction has been decoded.
+  // S1 always adds. A forwarded instruction may start in S2, so prepare
+  // the registered controls from the incoming instruction on that transition.
   private val decode = stage === Stage.S1
-  private val aluOp = regOp || op === Opcode.OpImm || op === Opcode.OpImm32
-  private val slt = func === rv.F3_SLT || func === rv.F3_SLTU
-  private val doSub = aluOp && !shiftAdd && (slt || (regOp && func === rv.F3_ADDSUB && ir(30)))
-  private val subtract = RegNext(doSub || op === Opcode.Branch)
-  private val signedCmp = RegNext(Mux(op === Opcode.Branch, func(2) && !func(1), func === rv.F3_SLT))
+  private val subtract, signedCmp, writeSum = Reg(Bool())
+  def predecode(insn: Bits): Unit = {
+    val code = rv.opcode(insn)
+    val f = rv.funct3(insn)
+    val reg = code === Opcode.Op || code === Opcode.Op32
+    val aluOp = reg || code === Opcode.OpImm || code === Opcode.OpImm32
+    val slt = f === rv.F3_SLT || f === rv.F3_SLTU
+    val shadd = shiftAdd(insn)
+    subtract := (aluOp && !shadd && (slt || (reg && f === rv.F3_ADDSUB && insn(30)))) || code === Opcode.Branch
+    signedCmp := Mux(code === Opcode.Branch, f(2) && !f(1), f === rv.F3_SLT)
+    writeSum := f === rv.F3_ADDSUB || shadd
+  }
+  predecode(ir)
   alu.io.sub := !decode && subtract
   alu.io.signedCmp := !decode && signedCmp
-  alu.io.writeSum := RegNext(func === rv.F3_ADDSUB || shiftAdd)
+  alu.io.writeSum := writeSum
 
-  def shiftAdd: Bool =
+  private def shiftAdd(insn: Bits): Bool =
     if (!cfg.enableZba) False
-    else if (cfg.xlen == 32) rv.shadd(ir)
-    else ir(5) && ir(29) // OP or OP-32 (shNadd.uw), never an immediate
+    else if (cfg.xlen == 32) rv.shadd(insn)
+    else insn(5) && insn(29) // OP or OP-32 (shNadd.uw), never an immediate
+  private def shiftAdd: Bool = shiftAdd(ir)
 
   // Zba .uw forms share OP-32/OP-IMM-32, but produce XLEN results. ADDIW's
   // immediate is unrestricted, so only SLLI.UW can match the immediate form.
@@ -303,9 +340,19 @@ class IExContext(cfg: SurovConfig, val id: Int,
     if (!cfg.enableZba) False
     else ir(3) && Mux(ir(5), ir(27) || ir(29), rv.funct3(ir) === rv.F3_SLL && ir(27))
 
-  def compute() = {
+  def compute(): UInt = {
     // Only ALU execution consumes ready: other opcodes also drive funct3.
-    when(!alu.io.ready) { start := False }
+    when(!alu.io.ready) {
+      start := False
+      // With a barrel only shNadd has a second step. Keep rs2 for the add.
+      if (cfg.enableBarrelShifter && cfg.enableZba) r1 := alu.io.shiftOut
+    }
+    // Iterative shifts reuse the operand registers. Final writes are unused;
+    // leave ready off their enables. An async RF needs r2 intact for shNadd.
+    alu.io.shamtOut.foreach { remaining =>
+      r1 := alu.io.shiftOut
+      when(!shiftAdd) { r2 := remaining.resized }
+    }
     if (cfg.xlen == 64) {
       val uw = unsignedWord
       val word = ir(3) && !uw
@@ -317,7 +364,7 @@ class IExContext(cfg: SurovConfig, val id: Int,
         alu.io.srcB := operand(4 downto 0).resize(64)
       }
     }
-    (alu.io.result, alu.io.shamtOut)
+    alu.io.result
   }
 
   // Truncate only at write-back, never on the iterative shifter's feedback path.
@@ -384,7 +431,10 @@ class Pipeline(val cfg: SurovConfig) extends Area {
   // folds away for issueWidth == 1.
   val kill = Vec(killAfter.asBools.scanLeft(False)(_ | _).init).asBits.simPublic
   val alive = occupied & ~kill.asBools
-  val stall = occupied & (raw | war | waw | memDep)
+  private val pairHit = if (cfg.pairForward) Bool() else False
+  private val rawWait = if (cfg.pairForward) Vec(raw(0), raw(1) && !pairHit) else raw
+  val mulWait = Vec.fill(cfg.issueWidth)(False)
+  val stall = occupied & (rawWait | war | waw | memDep | mulWait)
   val active = alive & ~stall
   // finished is set in build() after kill is computed
   val finished = ~occupied
@@ -397,6 +447,23 @@ class Pipeline(val cfg: SurovConfig) extends Area {
     for (i <- 0 until cfg.issueWidth)
     yield new IExContext(cfg, i, pcBase + 4*i, irBuf(i), stage(i), start(i), stall(i), kill(i))
 
+  if (cfg.pairForward) {
+    val src = pipes(0)
+    val dst = pipes(1)
+    // Only one writer and one source per read step. SYS uses all-register
+    // masks as a barrier, not a real RAW. Keep all other interlocks intact.
+    pairHit := raw(1) && src.rf1.wren.get && !dst.kill &&
+      src.op =/= Opcode.Sys && dst.op =/= Opcode.Sys
+    if (cfg.syncRF) {
+      // The producer is done, so its r1 is free until the whole group exits.
+      // Hold the select like the RF output, including every MUL iteration.
+      val hit = RegNextWhen(pairHit, dst.rf1.valid) init(False)
+      dst.rfData := Mux(hit, src.r1.asBits, dst.rf1.readData)
+    } else {
+      dst.rfData := Mux(pairHit, src.rf1.writeData.get, dst.rf1.readData)
+    }
+  }
+
   val trap = False #* cfg.issueWidth
 
   val imem = PortIF.mem(cfg.xlen, cfg.fetchBytes, writable = false)
@@ -406,8 +473,8 @@ class Pipeline(val cfg: SurovConfig) extends Area {
   dmem.addr.assignDontCare(); dmem.valid := False
   dmem.wren.get := False; dmem.writeData.get.assignDontCare(); dmem.wmask.get.assignDontCare()
 
-  // The next sequential group is requested once, in the first cycle after the group
-  // (re)starts; the memory must hold read data until the next request (SRAM/BRAM do).
+  // Request the next sequential group once, normally in S1. If forwarding
+  // skips S1 we request it on dispatch instead. Memory holds data between reads.
   val fetchNext = RegInit(True)
   fetchNext := False
   val fetchedJump = Reg(Bool) init(False) simPublic
@@ -428,9 +495,20 @@ class Pipeline(val cfg: SurovConfig) extends Area {
   // RVFI observation: slot ends through a trap entry this cycle.
   val rvfiTrapEnd = Option.when(cfg.rvfi)(Vec.fill(cfg.issueWidth)(False))
 
+  // Only OP and OP-32 depend on the funct7 check. The lookahead and main
+  // decoder must agree on which M encodings have an execution stage.
+  private def decodeKey(insn: Bits): Bits = {
+    val opcode = insn(6 downto 0)
+    if (cfg.enableZmmul) (rv.funct7(insn) === 1) ## rv.funct3(insn) ## opcode else opcode
+  }
+  private val mulFull = M"1_0--_0110011"
+  private val mulWord = M"1_000_0111011"
+
   /** @param unknown handles every opcode no plugin implements */
   def build(plugins: Seq[InstImpl], unknown: InstImpl) {
     when (!fetchedJump && fetchNext) { imem.readReq(pcBase + 4*cfg.issueWidth) }
+    val shared = Option.when(cfg.enableSharedMul)(new MulImpl(this, pipes).setName("mul_shared"))
+    val mulBusy = False
     for ((c, i) <- pipes.zipWithIndex) {
       when (kill(i)) {
         stage(i) := Stage.S0
@@ -455,11 +533,8 @@ class Pipeline(val cfg: SurovConfig) extends Area {
       // Dispatch on the raw opcode bits: a switch over the Opcode enum names every enum
       // value, so Spinal emits its last case as the Verilog `default` and undefined
       // opcodes would execute as that instruction.
-      val opcode = c.ir(6 downto 0)
-      val mul = Option.when(cfg.enableZmmul)(new MulImpl(this).setName(s"mul_$i"))
-      // Only OP and OP-32 depend on the funct7 check. Keep it off the other
-      // instructions' decode paths. Unsupported M encodings fall through.
-      val key = if (cfg.enableZmmul) (rv.funct7(c.ir) === 1) ## rv.funct3(c.ir) ## opcode else opcode
+      val mul = shared.orElse(Option.when(cfg.enableZmmul)(new MulImpl(this, IndexedSeq(c)).setName(s"mul_$i")))
+      val key = decodeKey(c.ir)
       def opcodeMatch(op: Opcode.E) = {
         val value = Opcode.defaultEncoding.getValue(op)
         if (!cfg.enableZmmul) B(value, 7 bits)
@@ -478,9 +553,19 @@ class Pipeline(val cfg: SurovConfig) extends Area {
           }
         }
         for (p <- mul) {
-          val full = M"1_0--_0110011"
-          if (cfg.xlen == 64) is(full, M"1_000_0111011") { runStages(p) }
-          else is(full) { runStages(p) }
+          def runMul(): Unit = {
+            if (cfg.enableSharedMul) {
+              // Both slots may read rs1. Hold the younger MUL at S2 until it
+              // can initialize the unit, even on the older MUL's WB edge.
+              // A dispatch hit can put slot 1 in S2 while slot 0 is still in S1.
+              if (i == 0) mulBusy := (Bool(cfg.enableGroupForward) && c.stage === Stage.S1) ||
+                c.stage === Stage.S2 || (c.stage === Stage.S3 && !p.writingBack)
+              else mulWait(i) := c.stage === Stage.S2 && mulBusy
+            }
+            runStages(p)
+          }
+          if (cfg.xlen == 64) is(mulFull, mulWord) { runMul() }
+          else is(mulFull) { runMul() }
         }
         default { runStages(unknown) }
       }
@@ -489,6 +574,13 @@ class Pipeline(val cfg: SurovConfig) extends Area {
       when(c.stage === Stage.S3 && RegNext(c.op === Opcode.Load)) {
         c.rf1.writeData.get := dmem.readRsp(c.r1, rv.funct3(c.ir))
       }
+      // Reuse the operand register, including for aligned loads, W results and
+      // the final multiply step. No extra XLEN-wide bypass register.
+      if (cfg.dispatchForward || (cfg.pairForward && cfg.syncRF && i == 0))
+        when(c.rf1.wren.get) {
+          c.r1 := c.rf1.writeData.get.asUInt
+          if (cfg.enableGroupForward) c.wrote := True
+        }
     }
 
     // if the last inst in the issue group is at 1st cycle of S1, we didn't get to
@@ -514,6 +606,17 @@ class Pipeline(val cfg: SurovConfig) extends Area {
           irBuf(i) := irSrc(i*32, 32 bits)
         pcBase := pcBase + 4*cfg.issueWidth
         reset(~B(0, cfg.issueWidth bits))
+        // Only a branch can fall through from ir2, and it never writes rd.
+        if (cfg.sequentialForward) forward(pipes.head, imem.readData)
+      }
+      if (cfg.enableGroupForward) {
+        // A not-taken branch in slot 0 revives slot 1 of this same group.
+        val redirect = jumping || jumped
+        when(redirect || !jumpPipeIdxNow.orR) {
+          forwardGroup(redirect)
+        } elsewhen(pipes(1).forwarded) {
+          startForwarded(pipes(1), irBuf(1), pcBase + cfg.fetchBytes)
+        }
       }
       // A pending interrupt replaces the next instruction with a marked ECALL whose pc
       // is the address the handler must return to (issueWidth == 1).
@@ -525,6 +628,80 @@ class Pipeline(val cfg: SurovConfig) extends Area {
     }
 
     minstret.foreach(r => r := increment(r, cpop(retiring.asBits)))
+  }
+
+  private def usesRs1(next: Bits): Bool = {
+    val op = rv.opcode(next)
+    val wordOp = if (cfg.xlen == 64) op === Opcode.Op32 else False
+    val wordImm = if (cfg.xlen == 64) op === Opcode.OpImm32 else False
+    // With Zmmul, other funct7=1 encodings go through the illegal-op S1 path.
+    val validOp = if (!cfg.enableZmmul) op === Opcode.Op || wordOp else {
+      val key = decodeKey(next)
+      (!key.msb && (op === Opcode.Op || wordOp)) || key === mulFull || (wordOp && key === mulWord)
+    }
+    validOp || op === Opcode.OpImm || wordImm || op === Opcode.Load ||
+      op === Opcode.Store || op === Opcode.Jalr || op === Opcode.Branch
+  }
+
+  private def startForwarded(c: IExContext, next: Bits, followingPC: => UInt): Unit = {
+    c.forwarded := True
+    // A branch still needs S1's PC + displacement; read rs2 there instead.
+    when(rv.opcode(next) =/= Opcode.Branch) {
+      stage(c.id) := Stage.S2
+      c.predecode(next)
+      // The group can finish in its first cycle if the last slot skips S1.
+      // Its successor must already be returning from synchronous memory.
+      if (c.id == cfg.issueWidth - 1) {
+        imem.readReq(followingPC)
+        fetchNext := False
+      }
+    }
+  }
+
+  /** Single issue. LUI/AUIPC wrote in S1 and waited in S0 for the fetch;
+    * other producers write on this edge. */
+  private def forward(c: IExContext, next: Bits): Unit = {
+    val rd = rv.rd(c.ir)
+    val upper = c.op === Opcode.Lui || c.op === Opcode.Auipc
+    val wrote = c.rf1.wren.get || (upper && rd.resize(log2Up(cfg.regCount)).orR)
+    val interrupt = machine.map(_.interruptPending).getOrElse(False)
+    when(wrote && rd === rv.rs1(next) && usesRs1(next) && !interrupt) {
+      startForwarded(c, next, pcBase + 8)
+    }
+  }
+
+  /** Two-wide dispatch. The IR keeps the destination address even if its
+    * slot finished early. Only actual nonzero writes qualify, never kills. */
+  private def forwardGroup(redirect: Bool): Unit = {
+    val words = Mux(fetchedJump && !redirect, ir2, imem.readData).subdivideIn(32 bits)
+    val firstLive = !redirect || !pc2(2) // a jump may enter at slot 1
+    val op0 = rv.opcode(words(0))
+    val serialize = op0 === Opcode.Branch || op0 === Opcode.Jal || op0 === Opcode.Jalr ||
+      op0 === Opcode.Fence || op0 === Opcode.Sys
+    val bits = log2Up(cfg.regCount)
+    // A new slot-0 writer invalidates the old value for slot 1. STORE has
+    // immediate bits in the rd field and does not invalidate anything.
+    val shadows = op0 =/= Opcode.Store && rv.rd(words(0)).resize(bits) === rv.rs1(words(1)).resize(bits)
+    val allowed = Seq(firstLive, !firstLive || (!serialize && !shadows))
+    val valid = pipes.map(c => c.wrote || c.rf1.wren.get)
+    val results = pipes.map(c => Mux(c.wrote, c.r1, c.rf1.writeData.get.asUInt))
+    for ((c, i) <- pipes.zipWithIndex) {
+      val next = words(i)
+      val rs1 = rv.rs1(next).resize(bits)
+      val from0 = valid(0) && rv.rd(irBuf(0)).resize(bits) === rs1
+      val from1 = valid(1) && rv.rd(irBuf(1)).resize(bits) === rs1
+      // Same-slot WB already lands in r1. Copy the other lane only on a
+      // cross-slot match, preferring the younger result for duplicate tags.
+      val crossHit = if (i == 0) from1 else from0 && !from1
+      when(crossHit) { c.r1 := results(1 - i) }
+      val hit = usesRs1(next) && (from0 || from1)
+      when(allowed(i) && hit) {
+        startForwarded(c, next, Mux(redirect, pc2 + cfg.fetchBytes, pcBase + 2*cfg.fetchBytes))
+      }
+      // Slot 0's branch kills slot 1 provisionally. Keep the operand but
+      // wait for fall-through before advancing the stage or issuing fetch.
+      if (i == 1) when(firstLive && op0 === Opcode.Branch && hit) { c.forwarded := True }
+    }
   }
 
   /** Enter the trap handler: records the trap and fetches mtvec; the following stage
@@ -557,6 +734,10 @@ class Pipeline(val cfg: SurovConfig) extends Area {
     for (i <- 0 until cfg.issueWidth) {
       stage(i) := occupiedMask(i) ? Stage.S1 | Stage.S0
       start(i) := True
+      if (cfg.enableGroupForward) {
+        pipes(i).wrote := False
+        pipes(i).forwarded := False
+      }
     }
   }
 

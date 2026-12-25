@@ -1,210 +1,241 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="523" viewBox="0 0 1120 523" font-family="Arial, sans-serif"><title>Power and throughput per milliwatt</title>
-<rect x="0" y="0" width="1120.00" height="523" fill="#fafcfd"/>
-<text x="24" y="31" font-size="22" fill="#152e3b" text-anchor="start" font-weight="700">Power and throughput per milliwatt</text>
-<text x="710" y="30" font-size="16" fill="#00756b" text-anchor="start" font-weight="700">● SuroV3</text>
-<text x="812" y="30" font-size="16" fill="#415e7c" text-anchor="start" font-weight="400">◆ Other cores</text>
-<text x="1096" y="30" font-size="16" fill="#152e3b" text-anchor="end" font-weight="400">Z = Zmmul</text>
-<text x="24" y="509" font-size="15" fill="#415e7c" text-anchor="start" font-weight="400">Nangate45 · 100 MHz · core + RF, no RAM · mixed binaries · short simulations · SuroV3 414848e · 20 Dec 2026</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="612" viewBox="0 0 1120 612" font-family="Arial, sans-serif"><title>RV32E · Power and efficiency at 100 MHz</title>
+<rect x="0" y="0" width="1120.00" height="612" fill="#fafcfd"/>
+<text x="24" y="31" font-size="22" fill="#152e3b" text-anchor="start" font-weight="700">RV32E · Power and efficiency at 100 MHz</text>
+<circle cx="562" cy="25" r="4" fill="#00756b"/>
+<text x="575" y="30" font-size="16" fill="#00756b" text-anchor="start" font-weight="700">SuroV3</text>
+<path d="M675 20 l5 5 -5 5 -5 -5Z" fill="#415e7c"/>
+<text x="688" y="30" font-size="16" fill="#415e7c" text-anchor="start" font-weight="400">Other cores</text>
+<circle cx="849" cy="25" r="8" fill="none" stroke="#bf3434" stroke-width="1.8"/>
+<path d="M849 20 l5 5 -5 5 -5 -5Z" fill="#415e7c"/>
+<text x="865" y="30" font-size="16" fill="#aa2727" text-anchor="start" font-weight="400">No machine-mode traps</text>
+<rect x="24" y="502" width="1072.00" height="1" fill="#e3eaef"/>
+<text x="24" y="525" font-size="14" fill="#152e3b" text-anchor="start" font-weight="400">A / S = async / sync RF   ·   Z = multiply only   ·   M = multiply + divide   ·   T = traps   ·   IRQ = custom interrupts   ·   Fwd = forwarding   ·   Bar = full barrel</text>
+<text x="24" y="549" font-size="14" fill="#152e3b" text-anchor="start" font-weight="400">SuroV3 2 = two-wide S+Z Bar, one shared multiplier, 64-bit fetch   ·   Local = within-pair forwarding   ·   Both = Local + forwarding to the next pair</text>
+<text x="24" y="573" font-size="15" fill="#415e7c" text-anchor="start" font-weight="400">GCC 15.2 vs. Clang 23.1.8, both -O3.  Faster binary per core and benchmark; power uses that same binary.</text>
+<text x="24" y="597" font-size="15" fill="#415e7c" text-anchor="start" font-weight="400">Nangate45 · core + flop RF only · 64 KiB one-cycle memory outside the core · RV32E or RV32E_Zmmul · simulated, not official scores</text>
 <text x="24" y="95" font-size="16" fill="#152e3b" text-anchor="start" font-weight="700">Core · by area</text>
-<text x="185" y="67" font-size="18" fill="#152e3b" text-anchor="start" font-weight="700">CoreMark</text>
-<text x="185" y="95" font-size="16" fill="#152e3b" text-anchor="start" font-weight="400">Power (mW) ↓</text>
-<text x="24" y="123" font-size="16" fill="#00756b" text-anchor="start" font-weight="700">E async</text>
-<rect x="185" y="112" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="185" y="112" width="58.25" height="10" fill="#00756b"/>
-<text x="382" y="123" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">0.995</text>
-<text x="24" y="148" font-size="16" fill="#00756b" text-anchor="start" font-weight="700">E sync + Z</text>
-<rect x="185" y="137" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="185" y="137" width="62.05" height="10" fill="#00756b"/>
-<text x="382" y="148" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.060</text>
-<text x="24" y="173" font-size="16" fill="#415e7c" text-anchor="start" font-weight="400">PicoRV32 E</text>
-<rect x="185" y="162" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="185" y="162" width="56.37" height="10" fill="#415e7c"/>
-<text x="382" y="173" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">0.963</text>
-<text x="24" y="198" font-size="16" fill="#415e7c" text-anchor="start" font-weight="400">SERV</text>
-<rect x="185" y="187" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="185" y="187" width="78.97" height="10" fill="#415e7c"/>
-<text x="382" y="198" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.349</text>
-<text x="24" y="223" font-size="16" fill="#415e7c" text-anchor="start" font-weight="400">QERV</text>
-<rect x="185" y="212" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="185" y="212" width="84.94" height="10" fill="#415e7c"/>
-<text x="382" y="223" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.451</text>
-<text x="24" y="248" font-size="16" fill="#415e7c" text-anchor="start" font-weight="400">FemtoRV32</text>
-<rect x="185" y="237" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="185" y="237" width="67.03" height="10" fill="#415e7c"/>
-<text x="382" y="248" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.145</text>
-<text x="24" y="273" font-size="16" fill="#00756b" text-anchor="start" font-weight="700">I dual</text>
-<rect x="185" y="262" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="185" y="262" width="86.34" height="10" fill="#00756b"/>
-<text x="382" y="273" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.475</text>
-<text x="24" y="298" font-size="16" fill="#415e7c" text-anchor="start" font-weight="400">Hazard3 E</text>
-<rect x="185" y="287" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="185" y="287" width="95.07" height="10" fill="#415e7c"/>
-<text x="382" y="298" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.624</text>
-<text x="24" y="323" font-size="16" fill="#415e7c" text-anchor="start" font-weight="400">PicoRV32 I</text>
-<rect x="185" y="312" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="185" y="312" width="85.82" height="10" fill="#415e7c"/>
-<text x="382" y="323" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.466</text>
-<text x="24" y="348" font-size="16" fill="#00756b" text-anchor="start" font-weight="700">I dual + Z</text>
-<rect x="185" y="337" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="185" y="337" width="96.24" height="10" fill="#00756b"/>
-<text x="382" y="348" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.644</text>
-<text x="24" y="373" font-size="16" fill="#415e7c" text-anchor="start" font-weight="400">Hazard3 EM</text>
-<rect x="185" y="362" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="185" y="362" width="88.74" height="10" fill="#415e7c"/>
-<text x="382" y="373" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.516</text>
-<text x="24" y="398" font-size="16" fill="#415e7c" text-anchor="start" font-weight="400">VexRiscv min</text>
-<rect x="185" y="387" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="185" y="387" width="110.11" height="10" fill="#415e7c"/>
-<text x="382" y="398" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.881</text>
-<text x="24" y="423" font-size="16" fill="#415e7c" text-anchor="start" font-weight="400">Hazard3 I</text>
-<rect x="185" y="412" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="185" y="412" width="131.59" height="10" fill="#415e7c"/>
-<text x="382" y="423" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">2.248</text>
-<text x="24" y="448" font-size="16" fill="#415e7c" text-anchor="start" font-weight="400">Hazard3 IM</text>
-<rect x="185" y="437" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="185" y="437" width="118.66" height="10" fill="#415e7c"/>
-<text x="382" y="448" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">2.027</text>
-<text x="24" y="473" font-size="16" fill="#415e7c" text-anchor="start" font-weight="400">Ibex</text>
-<rect x="185" y="462" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="185" y="462" width="145.00" height="10" fill="#415e7c"/>
-<text x="382" y="473" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">2.477</text>
-<text x="400" y="95" font-size="16" fill="#152e3b" text-anchor="start" font-weight="400">Efficiency (iter/s/mW) ↑</text>
-<rect x="400" y="112" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="400" y="112" width="68.59" height="10" fill="#00756b"/>
-<text x="597" y="123" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">49.0</text>
-<rect x="400" y="137" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="400" y="137" width="145.00" height="10" fill="#00756b"/>
-<text x="597" y="148" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">103.7</text>
-<rect x="400" y="162" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="400" y="162" width="34.91" height="10" fill="#415e7c"/>
-<text x="597" y="173" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">25.0</text>
-<rect x="400" y="187" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="400" y="187" width="2.51" height="10" fill="#415e7c"/>
-<text x="597" y="198" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.8</text>
-<rect x="400" y="212" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="400" y="212" width="7.65" height="10" fill="#415e7c"/>
-<text x="597" y="223" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">5.5</text>
-<rect x="400" y="237" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="400" y="237" width="44.58" height="10" fill="#415e7c"/>
-<text x="597" y="248" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">31.9</text>
-<rect x="400" y="262" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="400" y="262" width="53.49" height="10" fill="#00756b"/>
-<text x="597" y="273" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">38.2</text>
-<rect x="400" y="287" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="400" y="287" width="97.33" height="10" fill="#415e7c"/>
-<text x="597" y="298" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">69.6</text>
-<rect x="400" y="312" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="400" y="312" width="24.89" height="10" fill="#415e7c"/>
-<text x="597" y="323" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">17.8</text>
-<rect x="400" y="337" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="400" y="337" width="104.48" height="10" fill="#00756b"/>
-<text x="597" y="348" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">74.7</text>
-<rect x="400" y="362" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="400" y="362" width="142.00" height="10" fill="#415e7c"/>
-<text x="597" y="373" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">101.5</text>
-<rect x="400" y="387" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="400" y="387" width="29.29" height="10" fill="#415e7c"/>
-<text x="597" y="398" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">20.9</text>
-<rect x="400" y="412" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="400" y="412" width="74.40" height="10" fill="#415e7c"/>
-<text x="597" y="423" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">53.2</text>
-<rect x="400" y="437" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="400" y="437" width="107.74" height="10" fill="#415e7c"/>
-<text x="597" y="448" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">77.0</text>
-<rect x="400" y="462" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="400" y="462" width="69.89" height="10" fill="#415e7c"/>
-<text x="597" y="473" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">50.0</text>
-<text x="650" y="67" font-size="18" fill="#152e3b" text-anchor="start" font-weight="700">Dhrystone</text>
-<text x="650" y="95" font-size="16" fill="#152e3b" text-anchor="start" font-weight="400">Power (mW) ↓</text>
-<rect x="650" y="112" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="650" y="112" width="59.64" height="10" fill="#00756b"/>
-<text x="847" y="123" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.002</text>
-<rect x="650" y="137" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="650" y="137" width="65.77" height="10" fill="#00756b"/>
-<text x="847" y="148" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.105</text>
-<rect x="650" y="162" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="650" y="162" width="57.02" height="10" fill="#415e7c"/>
-<text x="847" y="173" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">0.958</text>
-<rect x="650" y="187" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="650" y="187" width="81.49" height="10" fill="#415e7c"/>
-<text x="847" y="198" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.369</text>
-<rect x="650" y="212" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="650" y="212" width="89.23" height="10" fill="#415e7c"/>
-<text x="847" y="223" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.499</text>
-<rect x="650" y="237" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="650" y="237" width="72.62" height="10" fill="#415e7c"/>
-<text x="847" y="248" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.220</text>
-<rect x="650" y="262" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="650" y="262" width="93.27" height="10" fill="#00756b"/>
-<text x="847" y="273" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.567</text>
-<rect x="650" y="287" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="650" y="287" width="93.39" height="10" fill="#415e7c"/>
-<text x="847" y="298" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.569</text>
-<rect x="650" y="312" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="650" y="312" width="89.29" height="10" fill="#415e7c"/>
-<text x="847" y="323" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.500</text>
-<rect x="650" y="337" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="650" y="337" width="105.48" height="10" fill="#00756b"/>
-<text x="847" y="348" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.772</text>
-<rect x="650" y="362" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="650" y="362" width="99.88" height="10" fill="#415e7c"/>
-<text x="847" y="373" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.678</text>
-<rect x="650" y="387" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="650" y="387" width="116.67" height="10" fill="#415e7c"/>
-<text x="847" y="398" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.960</text>
-<rect x="650" y="412" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="650" y="412" width="132.26" height="10" fill="#415e7c"/>
-<text x="847" y="423" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">2.222</text>
-<rect x="650" y="437" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="650" y="437" width="137.14" height="10" fill="#415e7c"/>
-<text x="847" y="448" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">2.304</text>
-<rect x="650" y="462" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="650" y="462" width="145.00" height="10" fill="#415e7c"/>
-<text x="847" y="473" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">2.436</text>
-<text x="865" y="95" font-size="16" fill="#152e3b" text-anchor="start" font-weight="400">Efficiency (DMIPS/mW) ↑</text>
-<rect x="865" y="112" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="865" y="112" width="101.41" height="10" fill="#00756b"/>
-<text x="1062" y="123" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">50.5</text>
-<rect x="865" y="137" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="865" y="137" width="88.64" height="10" fill="#00756b"/>
-<text x="1062" y="148" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">44.2</text>
-<rect x="865" y="162" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="865" y="162" width="47.67" height="10" fill="#415e7c"/>
-<text x="1062" y="173" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">23.7</text>
-<rect x="865" y="187" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="865" y="187" width="3.30" height="10" fill="#415e7c"/>
-<text x="1062" y="198" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.6</text>
-<rect x="865" y="212" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="865" y="212" width="9.68" height="10" fill="#415e7c"/>
-<text x="1062" y="223" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">4.8</text>
-<rect x="865" y="237" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="865" y="237" width="62.08" height="10" fill="#415e7c"/>
-<text x="1062" y="248" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">30.9</text>
-<rect x="865" y="262" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="865" y="262" width="71.24" height="10" fill="#00756b"/>
-<text x="1062" y="273" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">35.5</text>
-<rect x="865" y="287" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="865" y="287" width="145.00" height="10" fill="#415e7c"/>
-<text x="1062" y="298" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">72.2</text>
-<rect x="865" y="312" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="865" y="312" width="31.79" height="10" fill="#415e7c"/>
-<text x="1062" y="323" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">15.8</text>
-<rect x="865" y="337" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="865" y="337" width="64.52" height="10" fill="#00756b"/>
-<text x="1062" y="348" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">32.1</text>
-<rect x="865" y="362" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="865" y="362" width="124.43" height="10" fill="#415e7c"/>
-<text x="1062" y="373" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">62.0</text>
-<rect x="865" y="387" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="865" y="387" width="42.94" height="10" fill="#415e7c"/>
-<text x="1062" y="398" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">21.4</text>
-<rect x="865" y="412" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="865" y="412" width="105.97" height="10" fill="#415e7c"/>
-<text x="1062" y="423" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">52.8</text>
-<rect x="865" y="437" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="865" y="437" width="93.88" height="10" fill="#415e7c"/>
-<text x="1062" y="448" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">46.8</text>
-<rect x="865" y="462" width="145.00" height="10" fill="#e3eaef"/>
-<rect x="865" y="462" width="100.39" height="10" fill="#415e7c"/>
-<text x="1062" y="473" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">50.0</text>
+<text x="264" y="67" font-size="18" fill="#152e3b" text-anchor="start" font-weight="700">CoreMark · Clang</text>
+<text x="264" y="95" font-size="16" fill="#152e3b" text-anchor="start" font-weight="400">Power (mW) ↓</text>
+<circle cx="31" cy="118" r="8" fill="none" stroke="#bf3434" stroke-width="1.8"/>
+<circle cx="31" cy="118" r="4" fill="#00756b"/>
+<text x="49" y="123" font-size="16" fill="#00756b" text-anchor="start" font-weight="700">SuroV3 A Fwd Bar</text>
+<rect x="264" y="112" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="264" y="112" width="54.23" height="10" fill="#00756b"/>
+<text x="454" y="123" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">0.995</text>
+<circle cx="31" cy="143" r="8" fill="none" stroke="#bf3434" stroke-width="1.8"/>
+<circle cx="31" cy="143" r="4" fill="#00756b"/>
+<text x="49" y="148" font-size="16" fill="#00756b" text-anchor="start" font-weight="700">SuroV3 S+Z Fwd Bar</text>
+<rect x="264" y="137" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="264" y="137" width="57.39" height="10" fill="#00756b"/>
+<text x="454" y="148" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.053</text>
+<circle cx="31" cy="168" r="4" fill="#00756b"/>
+<text x="49" y="173" font-size="16" fill="#00756b" text-anchor="start" font-weight="700">SuroV3 S+Z+T Fwd Bar</text>
+<rect x="264" y="162" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="264" y="162" width="65.02" height="10" fill="#00756b"/>
+<text x="454" y="173" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.193</text>
+<circle cx="31" cy="193" r="8" fill="none" stroke="#bf3434" stroke-width="1.8"/>
+<path d="M31 188 l5 5 -5 5 -5 -5Z" fill="#415e7c"/>
+<text x="49" y="198" font-size="16" fill="#415e7c" text-anchor="start" font-weight="400">PicoRV32 A</text>
+<rect x="264" y="187" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="264" y="187" width="58.81" height="10" fill="#415e7c"/>
+<text x="454" y="198" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.079</text>
+<circle cx="31" cy="218" r="8" fill="none" stroke="#bf3434" stroke-width="1.8"/>
+<path d="M31 213 l5 5 -5 5 -5 -5Z" fill="#415e7c"/>
+<text x="49" y="223" font-size="16" fill="#415e7c" text-anchor="start" font-weight="400">PicoRV32 A + Z</text>
+<rect x="264" y="212" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="264" y="212" width="68.98" height="10" fill="#415e7c"/>
+<text x="454" y="223" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.266</text>
+<path d="M31 238 l5 5 -5 5 -5 -5Z" fill="#415e7c"/>
+<text x="49" y="248" font-size="16" fill="#415e7c" text-anchor="start" font-weight="400">Hazard3 S</text>
+<rect x="264" y="237" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="264" y="237" width="87.04" height="10" fill="#415e7c"/>
+<text x="454" y="248" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.597</text>
+<circle cx="31" cy="268" r="8" fill="none" stroke="#bf3434" stroke-width="1.8"/>
+<path d="M31 263 l5 5 -5 5 -5 -5Z" fill="#415e7c"/>
+<text x="49" y="273" font-size="16" fill="#415e7c" text-anchor="start" font-weight="400">PicoRV32 A IRQ</text>
+<rect x="264" y="262" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="264" y="262" width="73.25" height="10" fill="#415e7c"/>
+<text x="454" y="273" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.344</text>
+<circle cx="31" cy="293" r="8" fill="none" stroke="#bf3434" stroke-width="1.8"/>
+<circle cx="31" cy="293" r="4" fill="#00756b"/>
+<text x="49" y="298" font-size="16" fill="#00756b" text-anchor="start" font-weight="700">SuroV3 2 · Local, shared</text>
+<rect x="264" y="287" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="264" y="287" width="81.15" height="10" fill="#00756b"/>
+<text x="454" y="298" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.489</text>
+<path d="M31 313 l5 5 -5 5 -5 -5Z" fill="#415e7c"/>
+<text x="49" y="323" font-size="16" fill="#415e7c" text-anchor="start" font-weight="400">Hazard3 S + M</text>
+<rect x="264" y="312" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="264" y="312" width="80.01" height="10" fill="#415e7c"/>
+<text x="454" y="323" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.468</text>
+<circle cx="31" cy="343" r="8" fill="none" stroke="#bf3434" stroke-width="1.8"/>
+<path d="M31 338 l5 5 -5 5 -5 -5Z" fill="#415e7c"/>
+<text x="49" y="348" font-size="16" fill="#415e7c" text-anchor="start" font-weight="400">PicoRV32 A IRQ + Z</text>
+<rect x="264" y="337" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="264" y="337" width="83.69" height="10" fill="#415e7c"/>
+<text x="454" y="348" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.536</text>
+<circle cx="31" cy="368" r="8" fill="none" stroke="#bf3434" stroke-width="1.8"/>
+<circle cx="31" cy="368" r="4" fill="#00756b"/>
+<text x="49" y="373" font-size="16" fill="#00756b" text-anchor="start" font-weight="700">SuroV3 2 · Both, shared</text>
+<rect x="264" y="362" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="264" y="362" width="87.47" height="10" fill="#00756b"/>
+<text x="454" y="373" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.605</text>
+<path d="M31 388 l5 5 -5 5 -5 -5Z" fill="#415e7c"/>
+<text x="49" y="398" font-size="16" fill="#415e7c" text-anchor="start" font-weight="400">Ibex micro A</text>
+<rect x="264" y="387" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="264" y="387" width="103.39" height="10" fill="#415e7c"/>
+<text x="454" y="398" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.897</text>
+<path d="M31 413 l5 5 -5 5 -5 -5Z" fill="#415e7c"/>
+<text x="49" y="423" font-size="16" fill="#415e7c" text-anchor="start" font-weight="400">CV32E20 A</text>
+<rect x="264" y="412" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="264" y="412" width="114.18" height="10" fill="#415e7c"/>
+<text x="454" y="423" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">2.095</text>
+<path d="M31 438 l5 5 -5 5 -5 -5Z" fill="#415e7c"/>
+<text x="49" y="448" font-size="16" fill="#415e7c" text-anchor="start" font-weight="400">Ibex A + M</text>
+<rect x="264" y="437" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="264" y="437" width="123.61" height="10" fill="#415e7c"/>
+<text x="454" y="448" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">2.268</text>
+<path d="M31 463 l5 5 -5 5 -5 -5Z" fill="#415e7c"/>
+<text x="49" y="473" font-size="16" fill="#415e7c" text-anchor="start" font-weight="400">CV32E20 A + M</text>
+<rect x="264" y="462" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="264" y="462" width="135.00" height="10" fill="#415e7c"/>
+<text x="454" y="473" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">2.477</text>
+<text x="470" y="95" font-size="16" fill="#152e3b" text-anchor="start" font-weight="400">CoreMark/mW ↑</text>
+<rect x="470" y="112" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="470" y="112" width="59.44" height="10" fill="#00756b"/>
+<text x="660" y="123" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">61.6</text>
+<rect x="470" y="137" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="470" y="137" width="135.00" height="10" fill="#00756b"/>
+<text x="660" y="148" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">139.9</text>
+<rect x="470" y="162" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="470" y="162" width="119.16" height="10" fill="#00756b"/>
+<text x="660" y="173" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">123.5</text>
+<rect x="470" y="187" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="470" y="187" width="23.97" height="10" fill="#415e7c"/>
+<text x="660" y="198" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">24.9</text>
+<rect x="470" y="212" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="470" y="212" width="42.99" height="10" fill="#415e7c"/>
+<text x="660" y="223" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">44.6</text>
+<rect x="470" y="237" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="470" y="237" width="68.90" height="10" fill="#415e7c"/>
+<text x="660" y="248" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">71.4</text>
+<rect x="470" y="262" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="470" y="262" width="19.25" height="10" fill="#415e7c"/>
+<text x="660" y="273" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">20.0</text>
+<rect x="470" y="287" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="470" y="287" width="109.85" height="10" fill="#00756b"/>
+<text x="660" y="298" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">113.9</text>
+<rect x="470" y="312" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="470" y="312" width="104.55" height="10" fill="#415e7c"/>
+<text x="660" y="323" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">108.4</text>
+<rect x="470" y="337" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="470" y="337" width="35.43" height="10" fill="#415e7c"/>
+<text x="660" y="348" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">36.7</text>
+<rect x="470" y="362" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="470" y="362" width="108.07" height="10" fill="#00756b"/>
+<text x="660" y="373" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">112.0</text>
+<rect x="470" y="387" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="470" y="387" width="48.09" height="10" fill="#415e7c"/>
+<text x="660" y="398" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">49.9</text>
+<rect x="470" y="412" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="470" y="412" width="43.55" height="10" fill="#415e7c"/>
+<text x="660" y="423" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">45.1</text>
+<rect x="470" y="437" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="470" y="437" width="104.35" height="10" fill="#415e7c"/>
+<text x="660" y="448" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">108.2</text>
+<rect x="470" y="462" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="470" y="462" width="95.54" height="10" fill="#415e7c"/>
+<text x="660" y="473" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">99.0</text>
+<text x="692" y="67" font-size="18" fill="#152e3b" text-anchor="start" font-weight="700">Dhrystone · GCC</text>
+<text x="692" y="95" font-size="16" fill="#152e3b" text-anchor="start" font-weight="400">Power (mW) ↓</text>
+<rect x="692" y="112" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="692" y="112" width="55.11" height="10" fill="#00756b"/>
+<text x="882" y="123" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">0.976</text>
+<rect x="692" y="137" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="692" y="137" width="61.32" height="10" fill="#00756b"/>
+<text x="882" y="148" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.086</text>
+<rect x="692" y="162" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="692" y="162" width="69.17" height="10" fill="#00756b"/>
+<text x="882" y="173" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.225</text>
+<rect x="692" y="187" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="692" y="187" width="60.56" height="10" fill="#415e7c"/>
+<text x="882" y="198" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.073</text>
+<rect x="692" y="212" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="692" y="212" width="74.42" height="10" fill="#415e7c"/>
+<text x="882" y="223" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.318</text>
+<rect x="692" y="237" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="692" y="237" width="87.57" height="10" fill="#415e7c"/>
+<text x="882" y="248" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.551</text>
+<rect x="692" y="262" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="692" y="262" width="76.05" height="10" fill="#415e7c"/>
+<text x="882" y="273" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.347</text>
+<rect x="692" y="287" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="692" y="287" width="88.14" height="10" fill="#00756b"/>
+<text x="882" y="298" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.561</text>
+<rect x="692" y="312" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="692" y="312" width="92.60" height="10" fill="#415e7c"/>
+<text x="882" y="323" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.640</text>
+<rect x="692" y="337" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="692" y="337" width="89.94" height="10" fill="#415e7c"/>
+<text x="882" y="348" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.593</text>
+<rect x="692" y="362" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="692" y="362" width="94.07" height="10" fill="#00756b"/>
+<text x="882" y="373" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.666</text>
+<rect x="692" y="387" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="692" y="387" width="102.87" height="10" fill="#415e7c"/>
+<text x="882" y="398" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.822</text>
+<rect x="692" y="412" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="692" y="412" width="114.73" height="10" fill="#415e7c"/>
+<text x="882" y="423" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">2.032</text>
+<rect x="692" y="437" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="692" y="437" width="123.20" height="10" fill="#415e7c"/>
+<text x="882" y="448" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">2.182</text>
+<rect x="692" y="462" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="692" y="462" width="135.00" height="10" fill="#415e7c"/>
+<text x="882" y="473" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">2.391</text>
+<text x="898" y="95" font-size="16" fill="#152e3b" text-anchor="start" font-weight="400">DMIPS/mW ↑</text>
+<rect x="898" y="112" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="898" y="112" width="101.67" height="10" fill="#00756b"/>
+<text x="1088" y="123" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">53.4</text>
+<rect x="898" y="137" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="898" y="137" width="87.52" height="10" fill="#00756b"/>
+<text x="1088" y="148" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">46.0</text>
+<rect x="898" y="162" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="898" y="162" width="77.59" height="10" fill="#00756b"/>
+<text x="1088" y="173" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">40.8</text>
+<rect x="898" y="187" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="898" y="187" width="40.36" height="10" fill="#415e7c"/>
+<text x="1088" y="198" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">21.2</text>
+<rect x="898" y="212" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="898" y="212" width="32.97" height="10" fill="#415e7c"/>
+<text x="1088" y="223" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">17.3</text>
+<rect x="898" y="237" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="898" y="237" width="135.00" height="10" fill="#415e7c"/>
+<text x="1088" y="248" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">71.0</text>
+<rect x="898" y="262" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="898" y="262" width="32.13" height="10" fill="#415e7c"/>
+<text x="1088" y="273" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">16.9</text>
+<rect x="898" y="287" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="898" y="287" width="80.08" height="10" fill="#00756b"/>
+<text x="1088" y="298" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">42.1</text>
+<rect x="898" y="312" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="898" y="312" width="117.25" height="10" fill="#415e7c"/>
+<text x="1088" y="323" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">61.6</text>
+<rect x="898" y="337" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="898" y="337" width="27.28" height="10" fill="#415e7c"/>
+<text x="1088" y="348" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">14.3</text>
+<rect x="898" y="362" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="898" y="362" width="76.99" height="10" fill="#00756b"/>
+<text x="1088" y="373" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">40.5</text>
+<rect x="898" y="387" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="898" y="387" width="82.18" height="10" fill="#415e7c"/>
+<text x="1088" y="398" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">43.2</text>
+<rect x="898" y="412" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="898" y="412" width="73.69" height="10" fill="#415e7c"/>
+<text x="1088" y="423" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">38.7</text>
+<rect x="898" y="437" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="898" y="437" width="70.17" height="10" fill="#415e7c"/>
+<text x="1088" y="448" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">36.9</text>
+<rect x="898" y="462" width="135.00" height="10" fill="#e3eaef"/>
+<rect x="898" y="462" width="64.04" height="10" fill="#415e7c"/>
+<text x="1088" y="473" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">33.7</text>
 </svg>

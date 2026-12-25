@@ -52,6 +52,18 @@ $(BUILD)/isa/$(ISA_BASE)-fence-group.elf: $(ISAENV)/fence-group.S $(COMMON)/link
 	@mkdir -p $(@D)
 	$(CC) $(ISA_CFLAGS) $< -o $@
 
+FORWARD_ELFS := $(addprefix $(BUILD)/isa-e/$(ISA_BASE)-,forward.elf group-forward.elf)
+isa-e: $(FORWARD_ELFS)
+$(FORWARD_ELFS): $(BUILD)/isa-e/$(ISA_BASE)-%.elf: $(ISAENV)/%.S $(ISAENV)/riscv_test.h $(COMMON)/link.ld
+	@mkdir -p $(@D)
+	$(CC) $(ISA_E_CFLAGS) $< -o $@
+
+isa-e: $(addprefix $(BUILD)/isa-e/$(ISA_BASE)-pair-,private.elf private-fwd.elf shared.elf shared-fwd.elf)
+$(BUILD)/isa-e/$(ISA_BASE)-pair-%.elf: $(ISAENV)/issue-pair.S $(ISAENV)/riscv_test.h $(COMMON)/link.ld
+	@mkdir -p $(@D)
+	$(CC) $(ISA_E_CFLAGS) -DFWD=$(if $(findstring -fwd,$*),1,0) \
+	  -DSHARED=$(if $(findstring shared,$*),1,0) $< -o $@
+
 $(BUILD)/isa-e/$(ISA_BASE)-mul.inc: $(ISAENV)/mul-vectors.py
 	@mkdir -p $(@D)
 	python3 $< $(XLEN) > $@
@@ -161,31 +173,61 @@ PERF_CFLAGS = -O3 -march=$(1) -mabi=$(if $(filter rv32e%,$(1)),ilp32e,ilp32) -st
               -specs=nano.specs -ffunction-sections -fdata-sections -Wl,--gc-sections $(LDWARN) \
               -I$(COMMON) -I$(PERF_DIR) -T $(SOC_DIR)/link.ld -Wl,--defsym=__ram_size=65536
 PERF_RUNTIME := $(COMMON)/crt0.S $(PERF_DIR)/syscalls.c
+CM_SOURCES := $(CM)/core_list_join.c $(CM)/core_main.c $(CM)/core_matrix.c $(CM)/core_state.c $(CM)/core_util.c
+DH_FLAGS := -std=gnu99 -DNUMBER_OF_RUNS=$(PERF_RUNS) -I$(DHRY_GEN) \
+            -Wno-implicit-int -Wno-implicit-function-declaration -Wno-return-type
+CM_FLAGS := -I$(CM) -I$(PERF_DIR)/coremark -DITERATIONS=$(CM_ITERATIONS) -DPERFORMANCE_RUN=1
+
+# Both compilers use exactly the same startup, linker script and libraries.
+ifdef PERF_CLANG
+EMB_CLANG := $(PERF_CLANG)
+EMB_TUNE := $(PERF_TUNE)
+endif
+ifdef EMB_CLANG
+EMB_SYSROOT := $(shell $(CC) -print-sysroot)
+endif
+define clang_perf
+	@mkdir -p $$@.obj
+	cd $$@.obj && $(EMB_CLANG) --target=riscv32-unknown-elf --sysroot=$(EMB_SYSROOT) \
+	  $(filter -O% -march=% -mabi=% -I% -ffunction-sections -fdata-sections,$(call PERF_CFLAGS,$(1))) \
+	  $(2) $(EMB_TUNE) -c $$(filter %.c,$$^)
+	$(CC) $(call PERF_CFLAGS,$(1)) $$(filter %.S,$$^) \
+	  $$(addprefix $$@.obj/,$$(notdir $$(patsubst %.c,%.o,$$(filter %.c,$$^)))) \
+	  -lc_nano $(3) -lgcc -o $$@
+endef
 
 define perf_isa
 $(BUILD)/perf/$(1)/dhrystone.elf: $(DHRY_GEN)/dhrystone.h $(DHRY_GEN)/dhrystone.c $(DHRY_GEN)/dhrystone_main.c \
                                   $(PERF_DIR)/util.h $(PERF_RUNTIME)
+ifdef PERF_CLANG
+$(call clang_perf,$(1),$(DH_FLAGS))
+else
 	@mkdir -p $$(@D)
-	$(CC) $(call PERF_CFLAGS,$(1)) -std=gnu99 -DNUMBER_OF_RUNS=$(PERF_RUNS) -I$(DHRY_GEN) \
-	  -Wno-implicit-int -Wno-implicit-function-declaration -Wno-return-type \
+	$(CC) $(call PERF_CFLAGS,$(1)) $(DH_FLAGS) \
 	  $(DHRY_GEN)/dhrystone.c $(DHRY_GEN)/dhrystone_main.c $(PERF_RUNTIME) -lc_nano -lgcc -o $$@
+endif
 
-$(BUILD)/perf/$(1)/coremark.elf: $(PERF_DIR)/coremark/core_portme.c $(PERF_DIR)/coremark/core_portme.h $(PERF_RUNTIME)
+$(BUILD)/perf/$(1)/coremark.elf: $(CM_SOURCES) $(PERF_DIR)/coremark/core_portme.c $(PERF_DIR)/coremark/core_portme.h $(PERF_RUNTIME)
+ifdef PERF_CLANG
+$(call clang_perf,$(1),$(CM_FLAGS) -DCOMPILER_VERSION='"Clang " __clang_version__' -DFLAGS_STR='"-O3 -march=$(1) $(PERF_TUNE)"')
+else
 	@mkdir -p $$(@D)
-	$(CC) $(call PERF_CFLAGS,$(1)) -I$(CM) -I$(PERF_DIR)/coremark -DITERATIONS=$(CM_ITERATIONS) \
-	  -DPERFORMANCE_RUN=1 -DFLAGS_STR='"-O3 -march=$(1)"' \
-	  $(CM)/core_list_join.c $(CM)/core_main.c $(CM)/core_matrix.c $(CM)/core_state.c $(CM)/core_util.c \
+	$(CC) $(call PERF_CFLAGS,$(1)) $(CM_FLAGS) -DFLAGS_STR='"-O3 -march=$(1)"' \
+	  $(CM_SOURCES) \
 	  $(PERF_DIR)/coremark/core_portme.c $(PERF_RUNTIME) -lc_nano -lgcc -o $$@
+endif
 endef
 $(foreach isa,rv32i rv32e rv32i_zmmul rv32e_zmmul,$(eval $(call perf_isa,$(isa))))
 
 # Use the upstream Embench-IoT 1.0 inputs, scale factors and checks. Only
 # benchmark() is inside the markers, excluding warmup and verification.
 EMB := $(ROOT)/third_party/embench-iot
-EMB_KERNELS := crc32 edn huffbench matmult-int picojpeg qrduino sglib-combined slre statemate wikisort
+EMB_KERNELS := aha-mont64 crc32 cubic edn huffbench matmult-int minver nbody nettle-aes nettle-sha256 \
+               nsichneu picojpeg qrduino sglib-combined slre st statemate ud wikisort
+MUL_EMB_KERNELS := crc32 edn huffbench matmult-int picojpeg qrduino sglib-combined slre statemate wikisort
 MUL_BASE ?= rv32e
 MUL_ARCHS := $(MUL_BASE) $(MUL_BASE)_zmmul
-MUL_KERNELS := controller filter-q31 dhrystone coremark $(EMB_KERNELS)
+MUL_KERNELS := controller filter-q31 dhrystone coremark $(MUL_EMB_KERNELS)
 define fixed_point
 $(BUILD)/perf/$(1)/controller.elf $(BUILD)/perf/$(1)/filter-q31.elf: $(PERF_DIR)/fixed.c $(PERF_DIR)/perf_io.h $(PERF_RUNTIME)
 	@mkdir -p $$(@D)
@@ -194,14 +236,23 @@ $(BUILD)/perf/$(1)/controller.elf $(BUILD)/perf/$(1)/filter-q31.elf: $(PERF_DIR)
 endef
 $(foreach isa,$(MUL_ARCHS),$(eval $(call fixed_point,$(isa))))
 
-define embench
+EMB_FLAGS := -std=gnu11 -I$(EMB)/support -DCPU_MHZ=1 -DWARMUP_HEAT=1
+define embench_rule
 $(BUILD)/perf/$(1)/$(2).elf: $(wildcard $(EMB)/src/$(2)/*.c) $(EMB)/support/main.c $(EMB)/support/beebsc.c \
                              $(PERF_DIR)/embench.c $(PERF_DIR)/perf_io.h $(PERF_RUNTIME)
 	@mkdir -p $$(@D)
-	$(CC) $(call PERF_CFLAGS,$(1)) -std=gnu11 -I$(EMB)/support -DCPU_MHZ=1 -DWARMUP_HEAT=1 \
-	  $$(filter %.S %.c,$$^) -lc_nano -lm -lgcc -o $$@
+ifdef EMB_CLANG
+$(call clang_perf,$(1),$(EMB_FLAGS),-lm)
+else
+	$(CC) $(call PERF_CFLAGS,$(1)) $(EMB_FLAGS) $$(filter %.S %.c,$$^) -lc_nano -lm -lgcc -o $$@
+endif
 endef
-$(foreach isa,$(MUL_ARCHS),$(foreach kernel,$(EMB_KERNELS),$(eval $(call embench,$(isa),$(kernel)))))
+$(foreach isa,$(MUL_ARCHS),$(foreach kernel,$(EMB_KERNELS),$(eval $(call embench_rule,$(isa),$(kernel)))))
+
+.PHONY: embench embench-list
+embench: $(addprefix $(BUILD)/perf/$(MUL_BASE)_zmmul/,$(addsuffix .hex,$(EMB_KERNELS)))
+embench-list:
+	@echo $(EMB_KERNELS)
 
 $(BUILD)/perf/%.hex: $(BUILD)/perf/%.elf
 	$(OBJCOPY) -O binary $< $(@:.hex=.bin)

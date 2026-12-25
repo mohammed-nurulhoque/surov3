@@ -16,7 +16,7 @@ RF port for `rd`. Single-issue asynchronous RF holds the read address instead;
 multi-issue asynchronous RF captures M so a younger write cannot change it.
 
 Each digit is `lo + prev - 2*hi`. S2 decodes the first `(hi, lo, prev)` from
-`(rs1[1], rs1[0], 0)` into three control bits: `one`, `two`, `sub`. S3 adds
+`(rs1[1], rs1[0], 0)` into three controls: `one`, `two`, `sub`. S3 adds
 0, ±M or ±2M to H and shifts the packed result right by two using fixed wires.
 In parallel it decodes the next digit from **pre-shift** `Q[3:1]`, so no
 history flop or digit decoder sits in front of the adder. The last step prepares
@@ -37,6 +37,28 @@ Unstalled cycles from S1 through writeback, including the two setup cycles:
 | MULH, MULHSU | 19 | 35 |
 | MULHU, initial `rs1` MSB clear / set | 19 / 20 | 35 / 36 |
 | MULW | — | 19 |
+
+## Two-wide multiplier sharing
+
+With `--issueWidth=2 --sharedMul=true` both slots keep their own H and Q,
+but use one Booth adder, round counter and correction state. The registered
+`one` and `two` controls each have a bit per slot. This selects ±M or ±2M
+from the owner directly, without putting another XLEN-wide selector in
+front of the digit mux. Only the accumulator needs a separate slot mux.
+
+If both instructions multiply, both can read `rs1`. Slot 0 takes priority
+even when a next-group bypass lets slot 1 reach S2 first. Slot 1 waits in
+S2 and can initialize the unit on slot 0's writeback cycle, after any
+unsigned correction. This also works when slot 0 discards its result in x0.
+Unrelated instructions need not wait for the multiplier.
+
+With both slots starting in S1, the [pair test](../sw/isa-env/issue-pair.S)
+checks that two independent short RV32 `MUL`s take 11 cycles with private
+units or 20 with one. When the second multiply needs the first product, the
+latency is the same for either unit count: 22 cycles for an `rs1` dependency
+or 21 for `rs2`, reduced to 21 or 20 respectively with `--forward=true`.
+See the [workload comparison](benchmarks.md#two-wide-forwarding-and-multiplier-sharing)
+for how often this matters in compiled code.
 
 ## Original design experiment
 

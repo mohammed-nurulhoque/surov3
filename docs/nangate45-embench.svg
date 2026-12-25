@@ -1,0 +1,226 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="630" viewBox="0 0 1120 630" font-family="Arial, sans-serif"><title>RV32E · Embench-IoT 1.0 geomean</title>
+<rect x="0" y="0" width="1120.00" height="630" fill="#fafcfd"/>
+<text x="24" y="31" font-size="22" fill="#152e3b" text-anchor="start" font-weight="700">RV32E · Embench-IoT 1.0 geomean</text>
+<circle cx="562" cy="25" r="4" fill="#00756b"/>
+<text x="575" y="30" font-size="16" fill="#00756b" text-anchor="start" font-weight="700">SuroV3</text>
+<path d="M675 20 l5 5 -5 5 -5 -5Z" fill="#415e7c"/>
+<text x="688" y="30" font-size="16" fill="#415e7c" text-anchor="start" font-weight="400">Other cores</text>
+<circle cx="849" cy="25" r="8" fill="none" stroke="#bf3434" stroke-width="1.8"/>
+<path d="M849 20 l5 5 -5 5 -5 -5Z" fill="#415e7c"/>
+<text x="865" y="30" font-size="16" fill="#aa2727" text-anchor="start" font-weight="400">No machine-mode traps</text>
+<rect x="24" y="520" width="1072.00" height="1" fill="#e3eaef"/>
+<text x="24" y="543" font-size="14" fill="#152e3b" text-anchor="start" font-weight="400">A / S = async / sync RF   ·   Z = multiply only   ·   M = multiply + divide   ·   T = traps   ·   IRQ = custom interrupts   ·   Fwd = forwarding   ·   Bar = full barrel</text>
+<text x="24" y="567" font-size="14" fill="#152e3b" text-anchor="start" font-weight="400">SuroV3 2 = two-wide S+Z Bar, one shared multiplier, 64-bit fetch   ·   Local = within-pair forwarding   ·   Both = Local + forwarding to the next pair</text>
+<text x="24" y="591" font-size="15" fill="#415e7c" text-anchor="start" font-weight="400">GCC 15.2 vs. Clang 23.1.8, both -O3.  Higher 19-kernel geometric mean per core; one compiler for the whole suite.</text>
+<text x="24" y="615" font-size="15" fill="#415e7c" text-anchor="start" font-weight="400">Nangate45 · core + flop RF only · 64 KiB one-cycle memory outside the core · RV32E or RV32E_Zmmul · simulated, not official scores</text>
+<text x="24" y="63" font-size="17" fill="#152e3b" text-anchor="start" font-weight="400">Relative throughput at equal clock speed. Ibex micro = 1.00× in both bar columns. Higher is better.</text>
+<text x="24" y="95" font-size="16" fill="#152e3b" text-anchor="start" font-weight="700">Core · by area</text>
+<text x="314" y="95" font-size="16" fill="#152e3b" text-anchor="end" font-weight="700">kGE</text>
+<text x="409" y="95" font-size="16" fill="#152e3b" text-anchor="end" font-weight="700">GCC</text>
+<text x="498" y="95" font-size="16" fill="#152e3b" text-anchor="end" font-weight="700">Clang</text>
+<text x="529" y="95" font-size="16" fill="#152e3b" text-anchor="start" font-weight="700">Best geomean</text>
+<text x="827" y="95" font-size="16" fill="#152e3b" text-anchor="start" font-weight="700">Relative throughput per kGE</text>
+<circle cx="31" cy="120" r="8" fill="none" stroke="#bf3434" stroke-width="1.8"/>
+<circle cx="31" cy="120" r="4" fill="#00756b"/>
+<text x="49" y="125" font-size="16" fill="#00756b" text-anchor="start" font-weight="700">SuroV3 A Fwd Bar</text>
+<text x="314" y="125" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">11.10</text>
+<text x="409" y="125" font-size="15" fill="#152e3b" text-anchor="end" font-weight="700">0.621×</text>
+<text x="498" y="125" font-size="15" fill="#415e7c" text-anchor="end" font-weight="400">0.614×</text>
+<rect x="529" y="113" width="194.00" height="11" fill="#e3eaef"/>
+<rect x="529" y="113" width="80.40" height="11" fill="#00756b"/>
+<rect x="658.4538235500353" y="110" width="1.50" height="17" fill="#152e3b"/>
+<text x="794" y="125" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">0.621×</text>
+<rect x="827" y="113" width="194.00" height="11" fill="#e3eaef"/>
+<rect x="827" y="113" width="164.75" height="11" fill="#00756b"/>
+<rect x="952.3729317877471" y="110" width="1.50" height="17" fill="#152e3b"/>
+<text x="1092" y="125" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.314×</text>
+<circle cx="31" cy="146" r="8" fill="none" stroke="#bf3434" stroke-width="1.8"/>
+<circle cx="31" cy="146" r="4" fill="#00756b"/>
+<text x="49" y="151" font-size="16" fill="#00756b" text-anchor="start" font-weight="700">SuroV3 S+Z Fwd Bar</text>
+<text x="314" y="151" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">12.91</text>
+<text x="409" y="151" font-size="15" fill="#152e3b" text-anchor="end" font-weight="700">0.848×</text>
+<text x="498" y="151" font-size="15" fill="#415e7c" text-anchor="end" font-weight="400">0.839×</text>
+<rect x="529" y="139" width="194.00" height="11" fill="#e3eaef"/>
+<rect x="529" y="139" width="109.81" height="11" fill="#00756b"/>
+<rect x="658.4538235500353" y="136" width="1.50" height="17" fill="#152e3b"/>
+<text x="794" y="151" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">0.848×</text>
+<rect x="827" y="139" width="194.00" height="11" fill="#e3eaef"/>
+<rect x="827" y="139" width="193.41" height="11" fill="#00756b"/>
+<rect x="952.3729317877471" y="136" width="1.50" height="17" fill="#152e3b"/>
+<text x="1092" y="151" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.543×</text>
+<circle cx="31" cy="172" r="4" fill="#00756b"/>
+<text x="49" y="177" font-size="16" fill="#00756b" text-anchor="start" font-weight="700">SuroV3 S+Z+T Fwd Bar</text>
+<text x="314" y="177" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">15.34</text>
+<text x="409" y="177" font-size="15" fill="#152e3b" text-anchor="end" font-weight="700">0.848×</text>
+<text x="498" y="177" font-size="15" fill="#415e7c" text-anchor="end" font-weight="400">0.839×</text>
+<rect x="529" y="165" width="194.00" height="11" fill="#e3eaef"/>
+<rect x="529" y="165" width="109.81" height="11" fill="#00756b"/>
+<rect x="658.4538235500353" y="162" width="1.50" height="17" fill="#152e3b"/>
+<text x="794" y="177" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">0.848×</text>
+<rect x="827" y="165" width="194.00" height="11" fill="#e3eaef"/>
+<rect x="827" y="165" width="162.75" height="11" fill="#00756b"/>
+<rect x="952.3729317877471" y="162" width="1.50" height="17" fill="#152e3b"/>
+<text x="1092" y="177" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.298×</text>
+<circle cx="31" cy="198" r="8" fill="none" stroke="#bf3434" stroke-width="1.8"/>
+<path d="M31 193 l5 5 -5 5 -5 -5Z" fill="#415e7c"/>
+<text x="49" y="203" font-size="16" fill="#415e7c" text-anchor="start" font-weight="400">PicoRV32 A</text>
+<text x="314" y="203" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">15.42</text>
+<text x="409" y="203" font-size="15" fill="#152e3b" text-anchor="end" font-weight="700">0.270×</text>
+<text x="498" y="203" font-size="15" fill="#415e7c" text-anchor="end" font-weight="400">0.262×</text>
+<rect x="529" y="191" width="194.00" height="11" fill="#e3eaef"/>
+<rect x="529" y="191" width="34.90" height="11" fill="#415e7c"/>
+<rect x="658.4538235500353" y="188" width="1.50" height="17" fill="#152e3b"/>
+<text x="794" y="203" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">0.270×</text>
+<rect x="827" y="191" width="194.00" height="11" fill="#e3eaef"/>
+<rect x="827" y="191" width="51.46" height="11" fill="#415e7c"/>
+<rect x="952.3729317877471" y="188" width="1.50" height="17" fill="#152e3b"/>
+<text x="1092" y="203" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">0.410×</text>
+<circle cx="31" cy="224" r="8" fill="none" stroke="#bf3434" stroke-width="1.8"/>
+<path d="M31 219 l5 5 -5 5 -5 -5Z" fill="#415e7c"/>
+<text x="49" y="229" font-size="16" fill="#415e7c" text-anchor="start" font-weight="400">PicoRV32 A + Z</text>
+<text x="314" y="229" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">18.62</text>
+<text x="409" y="229" font-size="15" fill="#152e3b" text-anchor="end" font-weight="700">0.364×</text>
+<text x="498" y="229" font-size="15" fill="#415e7c" text-anchor="end" font-weight="400">0.351×</text>
+<rect x="529" y="217" width="194.00" height="11" fill="#e3eaef"/>
+<rect x="529" y="217" width="47.16" height="11" fill="#415e7c"/>
+<rect x="658.4538235500353" y="214" width="1.50" height="17" fill="#152e3b"/>
+<text x="794" y="229" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">0.364×</text>
+<rect x="827" y="217" width="194.00" height="11" fill="#e3eaef"/>
+<rect x="827" y="217" width="57.58" height="11" fill="#415e7c"/>
+<rect x="952.3729317877471" y="214" width="1.50" height="17" fill="#152e3b"/>
+<text x="1092" y="229" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">0.459×</text>
+<path d="M31 245 l5 5 -5 5 -5 -5Z" fill="#415e7c"/>
+<text x="49" y="255" font-size="16" fill="#415e7c" text-anchor="start" font-weight="400">Hazard3 S</text>
+<text x="314" y="255" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">18.96</text>
+<text x="409" y="255" font-size="15" fill="#152e3b" text-anchor="end" font-weight="700">1.250×</text>
+<text x="498" y="255" font-size="15" fill="#415e7c" text-anchor="end" font-weight="400">1.191×</text>
+<rect x="529" y="243" width="194.00" height="11" fill="#e3eaef"/>
+<rect x="529" y="243" width="161.77" height="11" fill="#415e7c"/>
+<rect x="658.4538235500353" y="240" width="1.50" height="17" fill="#152e3b"/>
+<text x="794" y="255" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.250×</text>
+<rect x="827" y="243" width="194.00" height="11" fill="#e3eaef"/>
+<rect x="827" y="243" width="194.00" height="11" fill="#415e7c"/>
+<rect x="952.3729317877471" y="240" width="1.50" height="17" fill="#152e3b"/>
+<text x="1092" y="255" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.547×</text>
+<circle cx="31" cy="276" r="8" fill="none" stroke="#bf3434" stroke-width="1.8"/>
+<path d="M31 271 l5 5 -5 5 -5 -5Z" fill="#415e7c"/>
+<text x="49" y="281" font-size="16" fill="#415e7c" text-anchor="start" font-weight="400">PicoRV32 A IRQ</text>
+<text x="314" y="281" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">19.14</text>
+<text x="409" y="281" font-size="15" fill="#152e3b" text-anchor="end" font-weight="700">0.270×</text>
+<text x="498" y="281" font-size="15" fill="#415e7c" text-anchor="end" font-weight="400">0.262×</text>
+<rect x="529" y="269" width="194.00" height="11" fill="#e3eaef"/>
+<rect x="529" y="269" width="34.90" height="11" fill="#415e7c"/>
+<rect x="658.4538235500353" y="266" width="1.50" height="17" fill="#152e3b"/>
+<text x="794" y="281" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">0.270×</text>
+<rect x="827" y="269" width="194.00" height="11" fill="#e3eaef"/>
+<rect x="827" y="269" width="41.45" height="11" fill="#415e7c"/>
+<rect x="952.3729317877471" y="266" width="1.50" height="17" fill="#152e3b"/>
+<text x="1092" y="281" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">0.331×</text>
+<circle cx="31" cy="302" r="8" fill="none" stroke="#bf3434" stroke-width="1.8"/>
+<circle cx="31" cy="302" r="4" fill="#00756b"/>
+<text x="49" y="307" font-size="16" fill="#00756b" text-anchor="start" font-weight="700">SuroV3 2 · Local, shared</text>
+<text x="314" y="307" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">21.17</text>
+<text x="409" y="307" font-size="15" fill="#152e3b" text-anchor="end" font-weight="700">1.110×</text>
+<text x="498" y="307" font-size="15" fill="#415e7c" text-anchor="end" font-weight="400">1.024×</text>
+<rect x="529" y="295" width="194.00" height="11" fill="#e3eaef"/>
+<rect x="529" y="295" width="143.64" height="11" fill="#00756b"/>
+<rect x="658.4538235500353" y="292" width="1.50" height="17" fill="#152e3b"/>
+<text x="794" y="307" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.110×</text>
+<rect x="827" y="295" width="194.00" height="11" fill="#e3eaef"/>
+<rect x="827" y="295" width="154.32" height="11" fill="#00756b"/>
+<rect x="952.3729317877471" y="292" width="1.50" height="17" fill="#152e3b"/>
+<text x="1092" y="307" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.231×</text>
+<path d="M31 323 l5 5 -5 5 -5 -5Z" fill="#415e7c"/>
+<text x="49" y="333" font-size="16" fill="#415e7c" text-anchor="start" font-weight="400">Hazard3 S + M</text>
+<text x="314" y="333" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">22.47</text>
+<text x="409" y="333" font-size="15" fill="#152e3b" text-anchor="end" font-weight="700">1.364×</text>
+<text x="498" y="333" font-size="15" fill="#415e7c" text-anchor="end" font-weight="400">1.297×</text>
+<rect x="529" y="321" width="194.00" height="11" fill="#e3eaef"/>
+<rect x="529" y="321" width="176.60" height="11" fill="#415e7c"/>
+<rect x="658.4538235500353" y="318" width="1.50" height="17" fill="#152e3b"/>
+<text x="794" y="333" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.364×</text>
+<rect x="827" y="321" width="194.00" height="11" fill="#e3eaef"/>
+<rect x="827" y="321" width="178.69" height="11" fill="#415e7c"/>
+<rect x="952.3729317877471" y="318" width="1.50" height="17" fill="#152e3b"/>
+<text x="1092" y="333" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.425×</text>
+<circle cx="31" cy="354" r="8" fill="none" stroke="#bf3434" stroke-width="1.8"/>
+<path d="M31 349 l5 5 -5 5 -5 -5Z" fill="#415e7c"/>
+<text x="49" y="359" font-size="16" fill="#415e7c" text-anchor="start" font-weight="400">PicoRV32 A IRQ + Z</text>
+<text x="314" y="359" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">22.60</text>
+<text x="409" y="359" font-size="15" fill="#152e3b" text-anchor="end" font-weight="700">0.364×</text>
+<text x="498" y="359" font-size="15" fill="#415e7c" text-anchor="end" font-weight="400">0.351×</text>
+<rect x="529" y="347" width="194.00" height="11" fill="#e3eaef"/>
+<rect x="529" y="347" width="47.16" height="11" fill="#415e7c"/>
+<rect x="658.4538235500353" y="344" width="1.50" height="17" fill="#152e3b"/>
+<text x="794" y="359" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">0.364×</text>
+<rect x="827" y="347" width="194.00" height="11" fill="#e3eaef"/>
+<rect x="827" y="347" width="47.45" height="11" fill="#415e7c"/>
+<rect x="952.3729317877471" y="344" width="1.50" height="17" fill="#152e3b"/>
+<text x="1092" y="359" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">0.378×</text>
+<circle cx="31" cy="380" r="8" fill="none" stroke="#bf3434" stroke-width="1.8"/>
+<circle cx="31" cy="380" r="4" fill="#00756b"/>
+<text x="49" y="385" font-size="16" fill="#00756b" text-anchor="start" font-weight="700">SuroV3 2 · Both, shared</text>
+<text x="314" y="385" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">23.35</text>
+<text x="409" y="385" font-size="15" fill="#152e3b" text-anchor="end" font-weight="700">1.159×</text>
+<text x="498" y="385" font-size="15" fill="#415e7c" text-anchor="end" font-weight="400">1.085×</text>
+<rect x="529" y="373" width="194.00" height="11" fill="#e3eaef"/>
+<rect x="529" y="373" width="150.05" height="11" fill="#00756b"/>
+<rect x="658.4538235500353" y="370" width="1.50" height="17" fill="#152e3b"/>
+<text x="794" y="385" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.159×</text>
+<rect x="827" y="373" width="194.00" height="11" fill="#e3eaef"/>
+<rect x="827" y="373" width="146.09" height="11" fill="#00756b"/>
+<rect x="952.3729317877471" y="370" width="1.50" height="17" fill="#152e3b"/>
+<text x="1092" y="385" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.165×</text>
+<path d="M31 401 l5 5 -5 5 -5 -5Z" fill="#415e7c"/>
+<text x="49" y="411" font-size="16" fill="#415e7c" text-anchor="start" font-weight="400">Ibex micro A</text>
+<text x="314" y="411" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">23.48</text>
+<text x="409" y="411" font-size="15" fill="#152e3b" text-anchor="end" font-weight="700">1.000×</text>
+<text x="498" y="411" font-size="15" fill="#415e7c" text-anchor="end" font-weight="400">0.987×</text>
+<rect x="529" y="399" width="194.00" height="11" fill="#e3eaef"/>
+<rect x="529" y="399" width="129.45" height="11" fill="#415e7c"/>
+<rect x="658.4538235500353" y="396" width="1.50" height="17" fill="#152e3b"/>
+<text x="794" y="411" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.000×</text>
+<rect x="827" y="399" width="194.00" height="11" fill="#e3eaef"/>
+<rect x="827" y="399" width="125.37" height="11" fill="#415e7c"/>
+<rect x="952.3729317877471" y="396" width="1.50" height="17" fill="#152e3b"/>
+<text x="1092" y="411" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.000×</text>
+<path d="M31 427 l5 5 -5 5 -5 -5Z" fill="#415e7c"/>
+<text x="49" y="437" font-size="16" fill="#415e7c" text-anchor="start" font-weight="400">CV32E20 A</text>
+<text x="314" y="437" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">31.33</text>
+<text x="409" y="437" font-size="15" fill="#152e3b" text-anchor="end" font-weight="700">1.000×</text>
+<text x="498" y="437" font-size="15" fill="#415e7c" text-anchor="end" font-weight="400">0.987×</text>
+<rect x="529" y="425" width="194.00" height="11" fill="#e3eaef"/>
+<rect x="529" y="425" width="129.45" height="11" fill="#415e7c"/>
+<rect x="658.4538235500353" y="422" width="1.50" height="17" fill="#152e3b"/>
+<text x="794" y="437" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.000×</text>
+<rect x="827" y="425" width="194.00" height="11" fill="#e3eaef"/>
+<rect x="827" y="425" width="93.97" height="11" fill="#415e7c"/>
+<rect x="952.3729317877471" y="422" width="1.50" height="17" fill="#152e3b"/>
+<text x="1092" y="437" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">0.749×</text>
+<path d="M31 453 l5 5 -5 5 -5 -5Z" fill="#415e7c"/>
+<text x="49" y="463" font-size="16" fill="#415e7c" text-anchor="start" font-weight="400">Ibex A + M</text>
+<text x="314" y="463" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">32.11</text>
+<text x="409" y="463" font-size="15" fill="#152e3b" text-anchor="end" font-weight="700">1.499×</text>
+<text x="498" y="463" font-size="15" fill="#415e7c" text-anchor="end" font-weight="400">1.441×</text>
+<rect x="529" y="451" width="194.00" height="11" fill="#e3eaef"/>
+<rect x="529" y="451" width="194.00" height="11" fill="#415e7c"/>
+<rect x="658.4538235500353" y="448" width="1.50" height="17" fill="#152e3b"/>
+<text x="794" y="463" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.499×</text>
+<rect x="827" y="451" width="194.00" height="11" fill="#e3eaef"/>
+<rect x="827" y="451" width="137.38" height="11" fill="#415e7c"/>
+<rect x="952.3729317877471" y="448" width="1.50" height="17" fill="#152e3b"/>
+<text x="1092" y="463" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.096×</text>
+<path d="M31 479 l5 5 -5 5 -5 -5Z" fill="#415e7c"/>
+<text x="49" y="489" font-size="16" fill="#415e7c" text-anchor="start" font-weight="400">CV32E20 A + M</text>
+<text x="314" y="489" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">40.32</text>
+<text x="409" y="489" font-size="15" fill="#152e3b" text-anchor="end" font-weight="700">1.499×</text>
+<text x="498" y="489" font-size="15" fill="#415e7c" text-anchor="end" font-weight="400">1.441×</text>
+<rect x="529" y="477" width="194.00" height="11" fill="#e3eaef"/>
+<rect x="529" y="477" width="194.00" height="11" fill="#415e7c"/>
+<rect x="658.4538235500353" y="474" width="1.50" height="17" fill="#152e3b"/>
+<text x="794" y="489" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">1.499×</text>
+<rect x="827" y="477" width="194.00" height="11" fill="#e3eaef"/>
+<rect x="827" y="477" width="109.40" height="11" fill="#415e7c"/>
+<rect x="952.3729317877471" y="474" width="1.50" height="17" fill="#152e3b"/>
+<text x="1092" y="489" font-size="15" fill="#152e3b" text-anchor="end" font-weight="400">0.873×</text>
+</svg>
